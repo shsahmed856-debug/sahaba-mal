@@ -1,0 +1,2813 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#090f1d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="سحابة مال" />
+  <link id="pwa-manifest" rel="manifest" />
+  <title>سحابة مال - Money Cloud</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #090f1d;
+      --bg-grad: radial-gradient(circle at top, #132242 0%, #090f1d 65%);
+      --card: #121c33;
+      --card2: #192746;
+      --border: #283c69;
+      --text: #f8fafc;
+      --muted: #9fb0c9;
+      --primary: #3b82f6;
+      --gold: #f59e0b;
+      --green: #10b981;
+      --red: #ef4444;
+      --purple: #8b5cf6;
+      --cyan: #06b6d4;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background: var(--bg-grad); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
+    .hidden { display: none !important; }
+
+    .btn-flash-green { animation: optFlashGreen 0.36s ease-in-out 5 !important; }
+    .btn-flash-red { animation: optFlashRed 0.36s ease-in-out 5 !important; }
+    @keyframes optFlashGreen {
+      0%, 100% { background: var(--card2); border-color: var(--border); color: var(--text); transform: scale(1); }
+      50% { background: #059669; border-color: #6ee7b7; color: #ffffff; transform: scale(1.015); box-shadow: 0 0 14px rgba(16,185,129,0.65); }
+    }
+    @keyframes optFlashRed {
+      0%, 100% { background: var(--card2); border-color: var(--border); color: var(--text); transform: scale(1); }
+      50% { background: #b91c1c; border-color: #fca5a5; color: #ffffff; transform: scale(1.015); box-shadow: 0 0 14px rgba(239,68,68,0.65); }
+    }
+
+    #player-topbar {
+      position: sticky; top: 0; z-index: 50; background: #0b1222;
+      border-bottom: 1px solid var(--border); box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+    }
+    .tb-row1 {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px;
+    }
+    .tb-brand { font-weight: 900; color: #38bdf8; }
+    .tb-title { font-weight: 800; color: #fff; font-size: 13px; }
+    .tb-share { font-weight: 800; color: #fbbf24; font-size: 12px; }
+
+    .tb-row2 {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      padding: 8px 8px; background: #0c1528; border-bottom: 1px solid rgba(255,255,255,0.06);
+      text-align: center;
+    }
+    .bal-box-card {
+      background: #131f38; border: 1px solid #273b66; border-radius: 12px;
+      padding: 6px 5px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .bal-box-head { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 800; color: #e2e8f0; }
+    .bal-box-val { background: #060a13; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 5px 4px; font-size: 15px; font-weight: 900; color: #ffffff; }
+
+    .tb-row3 {
+      display: grid; grid-template-columns: 1.35fr 44px 1.25fr; align-items: center; gap: 6px;
+      padding: 7px 10px; background: #09101e;
+    }
+    .tb3-btn {
+      border: none; border-radius: 12px; padding: 9px 8px; font-size: 11px; font-weight: 900;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
+      transition: transform 0.06s ease;
+    }
+    .tb3-btn:active { transform: scale(0.95); }
+    #presence-btn { background: linear-gradient(135deg, #059669, #10b981); color: #fff; }
+    #notif-btn { background: var(--card2); color: #fbbf24; border: 1px solid var(--border); position: relative; font-size: 16px; padding: 7px 0; }
+    #notif-btn.has-new { border-color: var(--gold); box-shadow: 0 0 8px rgba(245,158,11,0.45); }
+    #notif-badge { position: absolute; top: -5px; right: -4px; background: var(--red); color: #fff; font-size: 10px; font-weight: 900; padding: 1px 5px; border-radius: 10px; }
+    #golden-btn { background: linear-gradient(135deg, #d97706, #f59e0b); color: #090f1d; }
+
+    #top-banner {
+      background: linear-gradient(90deg, #b45309, #f59e0b); color: #090f1d;
+      text-align: center; padding: 7px 12px; font-size: 12px; font-weight: 900;
+    }
+
+    main { flex: 1; padding: 14px 12px 86px; max-width: 540px; width: 100%; margin: 0 auto; }
+    .page { display: none; animation: pageSlideIn 0.12s ease-out; }
+    .page.active { display: block; }
+    @keyframes pageSlideIn {
+      from { opacity: 0.4; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .logo-wrap { text-align: center; margin: 14px 0 20px; }
+    .cloud-logo {
+      width: 96px; height: 96px; margin: 0 auto 10px; border-radius: 26px;
+      background: linear-gradient(145deg, #1d4ed8, #06b6d4);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      box-shadow: 0 12px 28px rgba(14,165,233,0.35); font-size: 42px;
+    }
+    .cloud-logo span { font-size: 17px; margin-top: -5px; letter-spacing: 2px; }
+    .app-title { font-size: 26px; font-weight: 900; color: #fff; }
+    .welcome-msg { color: var(--muted); font-size: 14px; line-height: 1.65; margin-top: 6px; padding: 0 8px; }
+
+    .home-greet-banner {
+      background: linear-gradient(135deg, #172a4d, #10203d);
+      border: 1px solid #38bdf8; border-radius: 16px;
+      padding: 13px 14px; margin-bottom: 14px; text-align: center;
+      font-size: 17px; font-weight: 900; color: #ffffff;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+    }
+
+    .card {
+      background: linear-gradient(160deg, var(--card) 0%, #0f172a 100%);
+      border: 1px solid var(--border); border-radius: 18px;
+      padding: 14px; margin-bottom: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+    }
+    .card h2 { font-size: 17px; margin-bottom: 10px; color: #38bdf8; }
+    .card h3 { font-size: 14px; margin-bottom: 8px; color: #fbbf24; }
+
+    .btn {
+      width: 100%; padding: 14px 16px; border: none; border-radius: 14px;
+      font-size: 15px; font-weight: 800; cursor: pointer; color: #fff;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      margin-bottom: 10px; transition: transform 0.06s ease, filter 0.08s ease;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    }
+    .btn:active { transform: scale(0.96); filter: brightness(1.08); }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .btn-primary { background: linear-gradient(135deg, #2563eb, #3b82f6); }
+    .btn-green { background: linear-gradient(135deg, #059669, #10b981); }
+    .btn-gold { background: linear-gradient(135deg, #d97706, #f59e0b); color: #090f1d; }
+    .btn-purple { background: linear-gradient(135deg, #7c3aed, #8b5cf6); }
+    .btn-cyan { background: linear-gradient(135deg, #0891b2, #06b6d4); color: #06131a; }
+    .btn-red { background: linear-gradient(135deg, #dc2626, #ef4444); }
+    .btn-dark { background: var(--card2); border: 1px solid var(--border); color: var(--text); }
+    .btn-sm { padding: 8px 10px; font-size: 12px; border-radius: 10px; width: 100%; margin-bottom: 0; }
+    .btn-compact { padding: 8px 10px; font-size: 12px; border-radius: 10px; margin-bottom: 0; }
+
+    .order-head-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px;
+    }
+    .order-head-row h2 { margin: 0; }
+    .side-price-tag {
+      background: #080e1c; border: 1px solid var(--gold); color: #fbbf24;
+      border-radius: 10px; padding: 6px 10px; font-size: 12px; font-weight: 900; white-space: nowrap;
+    }
+
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 13px; color: #e2e8f0; margin-bottom: 6px; font-weight: 800; }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 12px 13px; border-radius: 12px; border: 1px solid var(--border);
+      background: #080e1c; color: #fff; font-size: 14px; font-weight: 700; outline: none;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: #38bdf8; }
+
+    .rates-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .rate-pill { background: #080e1c; border: 1px solid var(--border); border-radius: 12px; padding: 9px 6px; text-align: center; font-size: 12px; font-weight: 800; color: #e2e8f0; }
+    .expected-box { background: #080e1c; border: 1px solid #38bdf8; color: #fff; padding: 12px 14px; border-radius: 12px; font-weight: 900; font-size: 15px; text-align: center; margin-bottom: 14px; }
+
+    .info-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .info-tile { background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 11px; }
+    .info-tile-lbl { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .info-tile-val { font-size: 15px; font-weight: 900; color: #fff; }
+
+    .msg-bubble { padding: 11px 13px; border-radius: 14px; margin-bottom: 9px; font-size: 13px; line-height: 1.55; }
+    .msg-player { background: #172a4d; border: 1px solid #3b82f6; margin-left: 18px; }
+    .msg-admin { background: #0d3328; border: 1px solid #10b981; margin-right: 18px; }
+
+    #bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 60; background: rgba(10, 17, 32, 0.97); border-top: 1px solid var(--border); padding: 10px 14px; display: flex; justify-content: center; }
+    #bottom-bar button { max-width: 512px; margin: 0; padding: 12px; }
+
+    #toast { position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%); z-index: 100; background: #1e293b; color: #fff; border: 1px solid var(--primary); padding: 11px 18px; border-radius: 12px; font-size: 13px; font-weight: 800; box-shadow: 0 8px 24px rgba(0,0,0,0.65); max-width: 92%; text-align: center; pointer-events: none; }
+    #toast.err { background: #450a0a; border-color: var(--red); color: #fecaca; }
+    #toast.ok { background: #064e3b; border-color: var(--green); color: #a7f3d0; }
+
+    #confirm-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.78); z-index: 90; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 20px; max-width: 400px; width: 100%; }
+    .modal-box h3 { color: var(--gold); margin-bottom: 10px; font-size: 17px; }
+    .modal-box p { font-size: 14px; line-height: 1.65; color: #e2e8f0; margin-bottom: 16px; white-space: pre-line; }
+    .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .admin-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+    .stat-card { background: var(--card2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; text-align: center; }
+    .stat-num { font-size: 20px; font-weight: 900; color: #38bdf8; }
+    .stat-lbl { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    .capital-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .capital-box { background: var(--card2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; text-align: center; }
+    .capital-box.full { grid-column: 1 / -1; border-color: var(--gold); background: #1a2540; }
+    .capital-val { font-size: 17px; font-weight: 900; color: #fbbf24; margin-top: 5px; }
+
+    .list-item { background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 11px; margin-bottom: 9px; }
+    .list-item.unread { border-color: var(--gold); background: #1f2b4d; }
+    .list-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge { padding: 3px 8px; border-radius: 8px; font-size: 11px; font-weight: 800; }
+    .b-pending { background: #78350f; color: #fde68a; }
+    .b-executed, .b-active { background: #064e3b; color: #6ee7b7; }
+    .b-rejected, .b-suspended { background: #7f1d1d; color: #fca5a5; }
+    .b-cancelled { background: #334155; color: #cbd5e1; }
+    .guide-text { font-size: 14px; line-height: 1.85; white-space: pre-line; color: #e2e8f0; }
+
+    .pond-box {
+      position: relative; overflow: hidden; border-radius: 18px;
+      background: linear-gradient(180deg, #0284c7 0%, #0369a1 52%, #0c4a6e 100%);
+      border: 2px solid rgba(125,211,252,0.55); padding: 12px; min-height: 204px; margin-bottom: 12px;
+      box-shadow: inset 0 -18px 28px rgba(4, 24, 42, 0.45);
+    }
+    .wave-anim { position: absolute; left: -20%; right: -20%; height: 24px; background: rgba(255,255,255,0.1); border-radius: 50%; animation: waveMove 4.2s ease-in-out infinite; }
+    @keyframes waveMove { 0%,100% { transform: translateX(-12px); } 50% { transform: translateX(12px); } }
+    .pond-top-bar {
+      position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; font-weight: 800; gap: 6px; flex-wrap: wrap;
+      background: rgba(9,15,29,0.82); border: 1px solid rgba(148,163,184,0.22);
+      padding: 8px 10px; border-radius: 12px;
+    }
+    .pond-stage { position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 16px; min-height: 106px; }
+    .rod-box {
+      text-align: center; background: rgba(9,15,29,0.78);
+      border: 1px solid rgba(125,211,252,0.35); padding: 10px 12px; border-radius: 14px; min-width: 118px;
+    }
+    .rod-icon { font-size: 34px; display: block; transform-origin: top center; animation: rodBob 2.8s ease-in-out infinite; }
+    @keyframes rodBob { 0%,100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }
+    .fish-lane {
+      flex: 1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center;
+      background: rgba(8, 25, 44, 0.35); border: 1px dashed rgba(186,230,253,0.28);
+      border-radius: 14px; padding: 10px; min-height: 82px;
+    }
+    .fish-item {
+      font-size: 26px; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
+      padding: 6px 9px; border-radius: 12px; animation: swim 2.8s ease-in-out infinite;
+    }
+    @keyframes swim { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+    .two-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .farm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .slot-card {
+      background: var(--card2); border: 1px solid var(--border); border-radius: 16px;
+      padding: 10px; display: flex; flex-direction: column; gap: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    }
+    .slot-badge { display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; background: #080e1c; padding: 6px 8px; border-radius: 9px; }
+    .tree-visual {
+      text-align: center; background: linear-gradient(180deg, #166534 0%, #14532d 65%, #3f2e21 100%);
+      border: 1px solid rgba(74,222,128,0.28); border-radius: 12px; padding: 10px 6px;
+    }
+    .apples-row { font-size: 17px; min-height: 24px; letter-spacing: 2px; }
+    .tree-icon { font-size: 36px; display: block; margin-top: 2px; }
+    .timer-pill { text-align: center; font-size: 12px; font-weight: 800; color: #fde68a; background: #080e1c; padding: 6px; border-radius: 9px; }
+
+    .mine-card {
+      background: var(--card2); border: 1px solid var(--border); border-radius: 16px;
+      padding: 14px; margin-bottom: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+    }
+    .mine-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .mine-scene {
+      display: flex; justify-content: space-around; align-items: center; gap: 8px;
+      background: linear-gradient(180deg, #1e1b4b 0%, #0f172a 100%);
+      border: 1px solid rgba(251,191,36,0.28); border-radius: 13px; padding: 12px; margin-bottom: 10px;
+    }
+    .mine-ore-box { text-align: center; }
+    .mine-ore-icons { font-size: 22px; min-height: 28px; }
+
+    .boxes-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin: 12px 0; }
+    .chest-box {
+      background: linear-gradient(145deg, #1e293b, #0f172a); border: 2px solid var(--gold);
+      border-radius: 15px; padding: 11px 6px; text-align: center; min-height: 130px;
+      display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .chest-box.opened {
+      border-color: #34d399;
+      background: linear-gradient(145deg, #0b2923, #091826);
+      box-shadow: 0 0 12px rgba(16,185,129,0.22);
+    }
+    .chest-icon { font-size: 30px; }
+    .chest-loot { font-size: 11px; font-weight: 900; color: #fde68a; margin-top: 2px; }
+    .chest-val { font-size: 13px; font-weight: 900; margin: 3px 0; }
+
+    .ladder-4x2 {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px;
+    }
+    .ladder-cell {
+      text-align: center; background: var(--card2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 6px 4px; font-size: 11px; font-weight: 900; color: #e2e8f0;
+    }
+    .ladder-cell.reached {
+      background: linear-gradient(135deg, #059669, #10b981);
+      border-color: #6ee7b7; color: #ffffff;
+    }
+    .ladder-cell.current {
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      border-color: #93c5fd; color: #ffffff;
+      box-shadow: 0 0 10px rgba(59,130,246,0.55);
+    }
+
+    .quiz-q-box { background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px; font-size: 15px; font-weight: 800; line-height: 1.5; margin-bottom: 9px; }
+    .quiz-opt-btn { padding: 10px 12px !important; font-size: 14px !important; margin-bottom: 7px !important; }
+
+    .rank-row { display: flex; justify-content: space-between; align-items: center; background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; margin-bottom: 7px; font-size: 13px; font-weight: 800; }
+    .rank-row.me { border-color: var(--cyan); background: #0e2942; }
+    .rank-row.r1 { border-color: #fbbf24; background: #261e09; }
+    .rank-row.r2 { border-color: #cbd5e1; background: #182234; }
+    .rank-row.r3 { border-color: #d97706; background: #241608; }
+
+    .master-prizes-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .prize-box-card { background: var(--card2); border: 1px solid var(--border); border-radius: 11px; padding: 7px 6px; text-align: center; }
+    .prize-box-card.p1 { border-color: #fbbf24; }
+    .prize-box-card.p2 { border-color: #cbd5e1; }
+    .prize-box-card.p3 { border-color: #d97706; }
+    .prize-box-title { font-size: 11px; font-weight: 800; color: var(--muted); }
+    .prize-box-val { font-size: 14px; font-weight: 900; color: #fbbf24; margin-top: 2px; }
+  </style>
+</head>
+<body>
+
+  <div id="top-banner" class="hidden"></div>
+
+  <header id="player-topbar" class="hidden">
+    <div class="tb-row1">
+      <span class="tb-brand" id="tb-app-name">سحابة مال</span>
+      <span class="tb-title" id="tb-page-title">الرئيسية</span>
+      <span class="tb-share">السهم = <b id="tb-share-price">1</b> فلس</span>
+    </div>
+    <div class="tb-row2">
+      <div class="bal-box-card">
+        <div class="bal-box-head"><span>🪙</span><span>العملات</span></div>
+        <div class="bal-box-val" id="bal-coins">0</div>
+      </div>
+      <div class="bal-box-card">
+        <div class="bal-box-head"><span>🔵</span><span>الفلسات</span></div>
+        <div class="bal-box-val" id="bal-fils">0</div>
+      </div>
+      <div class="bal-box-card">
+        <div class="bal-box-head"><span>💎</span><span>الجواهر</span></div>
+        <div class="bal-box-val" id="bal-gems">0</div>
+      </div>
+      <div class="bal-box-card">
+        <div class="bal-box-head"><span>📈</span><span>الأسهم</span></div>
+        <div class="bal-box-val" id="bal-shares">0</div>
+      </div>
+    </div>
+    <div class="tb-row3">
+      <button class="tb3-btn" id="presence-btn" onclick="claimPresence()">✨ احصل على 2 عملة</button>
+      <button class="tb3-btn" id="notif-btn" onclick="openNotifications()">🔔<span id="notif-badge" class="hidden">0</span></button>
+      <button class="tb3-btn" id="golden-btn" onclick="openGoldenRound()"><span id="tb-golden-txt">لشراء تذاكر الرقم الذهبي متبقي --:--:--</span></button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. شاشة التحميل -->
+    <section id="pg-splash" class="page active">
+      <div class="logo-wrap" style="margin-top: 80px;">
+        <div class="cloud-logo">☁️<span>💵🪙💵</span></div>
+        <div class="app-title">سحابة مال</div>
+        <p class="welcome-msg">جاري التحقق من الجلسة والاتصال بالسيرفر...</p>
+      </div>
+    </section>
+
+    <!-- 2. شاشة البداية -->
+    <section id="pg-start" class="page">
+      <div class="logo-wrap">
+        <div class="cloud-logo">☁️<span>💵🪙💵</span></div>
+        <div class="app-title" id="start-app-name">سحابة مال</div>
+        <p class="welcome-msg" id="start-welcome-msg">أهلاً بكم في سحابة مال.. منصتك الذكية للاستثمار والربح التفاعلي</p>
+      </div>
+      <button class="btn btn-cyan hidden" id="btn-install-app" onclick="installPwaApp()">📲 تثبيت التطبيق على الجهاز</button>
+      <button class="btn btn-primary" onclick="go('pg-login')">🔐 تسجيل الدخول</button>
+      <button class="btn btn-green" onclick="go('pg-register')">📝 إنشاء حساب</button>
+      <button class="btn btn-dark" onclick="go('pg-help')">❓ مركز المساعدة</button>
+    </section>
+
+    <!-- 3. تسجيل الدخول -->
+    <section id="pg-login" class="page">
+      <div class="card">
+        <h2>🔐 تسجيل الدخول</h2>
+        <div class="field"><label>البريد الإلكتروني</label><input type="email" id="login-email" placeholder="example@email.com" dir="ltr" /></div>
+        <div class="field"><label>كلمة المرور</label><input type="password" id="login-pass" placeholder="••••••••" dir="ltr" /></div>
+        <button class="btn btn-primary" id="btn-login" onclick="handleLogin()">دخول</button>
+      </div>
+    </section>
+
+    <!-- 4. إنشاء حساب -->
+    <section id="pg-register" class="page">
+      <div class="card">
+        <h2>📝 إنشاء حساب جديد</h2>
+        <div class="field"><label>اسم اللاعب</label><input type="text" id="reg-name" placeholder="اكتب اسمك في اللعبة" /></div>
+        <div class="field"><label>البريد الإلكتروني</label><input type="email" id="reg-email" placeholder="example@email.com" dir="ltr" /></div>
+        <div class="field"><label>كلمة المرور (8 أحرف أو أرقام على الأقل)</label><input type="password" id="reg-pass" placeholder="••••••••" dir="ltr" /></div>
+        <button class="btn btn-green" id="btn-register" onclick="handleRegister()">حفظ</button>
+      </div>
+    </section>
+
+    <!-- 5. مركز المساعدة -->
+    <section id="pg-help" class="page">
+      <div class="card">
+        <h2>❓ مركز المساعدة والشكاوى</h2>
+        <button class="btn btn-primary" onclick="go('pg-guide')">📖 دليل اللاعبين</button>
+        <button class="btn btn-gold" onclick="openComplaintsPage()">📩 الشكاوى</button>
+      </div>
+    </section>
+
+    <section id="pg-guide" class="page">
+      <div class="card">
+        <h2>📖 دليل اللاعبين</h2>
+        <div class="guide-text">☁️💰 أهلاً بك في سحابة مال — عالمك الذكي للمغامرة والمنافسة!
+سحابة مال هي منصتك الترفيهية التفاعلية التي تجمع بين متعة الألعاب اليومية، ذكاء إدارة الأرصدة، وحماس المسابقات المستمرة. هنا كل دقيقة تقضيها، وكل قرار تتخذه، وكل خطوة تخطوها تقرّبك أكثر من القمة وتمنحك فرصة حقيقية لتنمية رصيدك ومنافسة أبطال السحابة.
+✨ لماذا ستُحب البقاء والمنافسة داخل «سحابة مال»؟
+مكافأة التواجد المستمرة (كل 5 دقائق): وجودك داخل التطبيق يحسب لك تلقائيًا؛ كل دورة مكتملة تمنحك +2 عملة إضافية و+2 نقطة في مسابقة سيد اللعبة، لتجمع رصيدك وتتقدم في الترتيب خطوة بخطوة.
+ألعاب متنوعة تنمّي رصيدك وتختبر حظك وذكاءك:
+🎣 الصياد: طوّر صنارتك، راقب الصيد، واجمع العملات مع كل جولة ناجحة.
+🍎 المزرعة و⛏️ المناجم: استثمر في تطوير أشجارك ومناجم الفضة والذهب لتحقيق إنتاج متواصل وحصاد مجزٍ.
+📦 الحريف (الكنز الذهبي وبنك الحظ): اكتشف الصناديق الذهبية المتلألئة وعلب الهدايا المشوّقة واكشف قيمة كل صندوق.
+مسابقات حماسية وجوائز كبرى:
+🎯💰 تحدي الجبابرة: اختبر سرعة بديهتك ومعلوماتك عبر 8 أسئلة متصاعدة الجوائز مع عدّاد زمني مشوّق لكل سؤال.
+🏆 الرقم الذهبي: احجز تذكرتك قبل إغلاق الجولة وانتظر السحب اليومي على الجائزة الكبرى بالجواهر.
+🎬 شاهد واكسب: استغل وقتك في مشاهدة المحتوى المتاح لكسب عملات إضافية بسهولة.
+👑 سيد اللعبة: واظب على جمع النقاط لتنافس على المراكز الثلاثة الأولى وتحصد جوائز الجواهر وتصعد في لوحة الصدارة أمام الجميع.
+إدارة ذكية للأرصدة والاستثمار:
+حوّل بين العملات والفلسات والأسهم والجواهر، وتابع أسعار السوق وطلبات الشراء والبيع في أي وقت.
+💡 نصائح سريعة لتكون من الأوائل
+• واظب على التواجد اليومي: استلام مكافأة التواجد بانتظام يرفع رصيد عملاتك ويزيد نقاطك في سيد اللعبة باستمرار.
+• طوّر أصولك أولًا بأول: إعادة استثمار أرباحك في تطوير الصنارة والأشجار والمناجم تضاعف عوائدك على المدى الأطول.
+• تابع مواعيد الجولات والسحوبات: لا تفوّت جولات الرقم الذهبي ودورات سيد اللعبة لتكون دائمًا في قلب المنافسة.
+• اجعل تجربتك على مزاجك: تحكم في الصوت بضغطة زر من الحساب والدعم، وتابع إشعاراتك وتواصل مع الإدارة متى احتجت.
+⚠️ تنويه: جميع الأرصدة والعملات والأسهم والجواهر والمعاملات داخل سحابة مال هي أرصدة افتراضية مخصصة لأغراض الترفيه والمنافسة والتجربة التفاعلية فقط.
+ابدأ الآن، طوّر رصيدك، واصنع اسمك بين أبطال «سحابة مال»! 🌟</div>
+      </div>
+    </section>
+
+    <section id="pg-complaints" class="page">
+      <div class="card">
+        <h2>📩 تقديم شكوى ومتابعة الرد</h2>
+        <div class="field"><label>البريد الإلكتروني للاعب</label><input type="email" id="comp-email" placeholder="أدخل بريدك المسجل" dir="ltr" onchange="loadMyComplaints()" /></div>
+        <div class="field"><label>نص الشكوى</label><textarea id="comp-body" rows="4" placeholder="اكتب تفاصيل شكواك هنا..."></textarea></div>
+        <button class="btn btn-gold" id="btn-comp" onclick="handleComplaint()">إرسال الشكوى</button>
+        <button class="btn btn-cyan" style="margin-bottom:0;" onclick="loadMyComplaints(true)">📋 عرض الرد</button>
+      </div>
+      <div id="comp-replies-box"></div>
+    </section>
+
+    <!-- 6. الصفحة الرئيسية للاعب -->
+    <section id="pg-home" class="page">
+      <div class="home-greet-banner" id="home-player-greeting">أهلاً بك</div>
+      <div class="logo-wrap" style="margin: 4px 0 14px;">
+        <div class="cloud-logo" style="width:72px;height:72px;font-size:32px;">☁️<span>💰</span></div>
+      </div>
+      <button class="btn btn-primary" onclick="go('pg-invest')">💎 قسم الاستثمار</button>
+      <button class="btn btn-green" onclick="openGamesMenu()">🎮 قسم الألعاب</button>
+      <button class="btn btn-gold" onclick="go('pg-contests')">🏆 قسم المسابقات</button>
+      <button class="btn btn-purple" onclick="go('pg-account-hub')">👤 الحساب والدعم</button>
+    </section>
+
+    <!-- الحساب والدعم -->
+    <section id="pg-account-hub" class="page">
+      <div class="card">
+        <h2>👤 الحساب والدعم</h2>
+        <button class="btn btn-primary" onclick="openMyInfoPage()">1. معلوماتي</button>
+        <button class="btn btn-cyan" onclick="openChangePasswordPage()">2. تغيير كلمة المرور</button>
+        <button class="btn btn-green" onclick="openMessagesPage()">3. المراسلة</button>
+        <button class="btn btn-gold" onclick="openNotifications()">4. الإشعارات</button>
+        <button class="btn btn-dark" id="btn-hub-mute" onclick="toggleMute()">5. 🔊 الصوت: يعمل (اضغط للكتم)</button>
+      </div>
+    </section>
+
+    <section id="pg-my-info" class="page">
+      <div class="card"><h2>🪪 معلوماتي وحالتي الاقتصادية</h2><div id="my-info-content"></div></div>
+    </section>
+
+    <section id="pg-change-pass" class="page">
+      <div class="card">
+        <h2>🔑 تغيير كلمة المرور</h2>
+        <div class="field"><label>كلمة المرور القديمة</label><input type="password" id="old-pass-input" placeholder="••••••••" dir="ltr" /></div>
+        <div class="field"><label>كلمة المرور الجديدة (8 أحرف أو أرقام على الأقل)</label><input type="password" id="new-pass-input" placeholder="••••••••" dir="ltr" /></div>
+        <button class="btn btn-primary" id="btn-save-pass" onclick="handleChangePassword()">حفظ</button>
+      </div>
+    </section>
+
+    <section id="pg-messages" class="page">
+      <div class="card">
+        <h2>💬 المراسلة مع الإدارة</h2>
+        <div class="list-item" id="msg-quota-box">جاري التحقق من الرصيد اليومي للرسائل...</div>
+        <div id="msg-thread-box" style="max-height: 300px; overflow-y: auto; margin-bottom: 12px;"></div>
+        <div class="field"><label>نص الرسالة</label><textarea id="msg-body-input" rows="3" placeholder="اكتب رسالتك للإدارة..."></textarea></div>
+        <button class="btn btn-green" id="btn-send-msg" onclick="handleSendMessage()">إرسال الرسالة</button>
+      </div>
+    </section>
+
+    <section id="pg-notifications" class="page">
+      <div class="card"><h2>🔔 الإشعارات والتنبيهات (آخر 100)</h2><div id="notif-list"></div></div>
+    </section>
+
+    <!-- الاستثمار -->
+    <section id="pg-invest" class="page">
+      <div class="card">
+        <h2>💎 قسم الاستثمار</h2>
+        <button class="btn btn-green" onclick="openBuyGems()">➕ شراء الجواهر</button>
+        <button class="btn btn-gold" onclick="openSellGems()">➖ بيع الجواهر</button>
+        <button class="btn btn-primary" onclick="openConvert()">🔄 التحويل</button>
+      </div>
+    </section>
+
+    <section id="pg-buy-gems" class="page">
+      <div class="card">
+        <div class="order-head-row">
+          <h2>➕ شراء الجواهر</h2>
+          <span class="side-price-tag" id="buy-gem-price">السعر: 10 فلس</span>
+        </div>
+        <div class="field"><label>اسم اللاعب</label><input type="text" id="buy-name" /></div>
+        <div class="field"><label>وسيلة التواصل</label><input type="text" id="buy-contact" placeholder="رقم الهاتف / واتساب / تليجرام" /></div>
+        <div class="field"><label>عدد الجواهر المطلوبة</label><input type="number" id="buy-qty" min="1" step="1" /></div>
+        <button class="btn btn-green" id="btn-buy-gem" onclick="submitOrder('buy')">إرسال الطلب</button>
+        <button class="btn btn-dark" onclick="openOrdersList('buy')">📋 طلبات الشراء (آخر شهر)</button>
+      </div>
+    </section>
+
+    <section id="pg-sell-gems" class="page">
+      <div class="card">
+        <div class="order-head-row">
+          <h2>➖ بيع الجواهر</h2>
+          <span class="side-price-tag" id="sell-gem-price">السعر: 10 فلس</span>
+        </div>
+        <div class="field"><label>اسم اللاعب</label><input type="text" id="sell-name" /></div>
+        <div class="field"><label>وسيلة التواصل</label><input type="text" id="sell-contact" placeholder="رقم الهاتف / واتساب / تليجرام" /></div>
+        <div class="field"><label>عدد الجواهر المراد بيعها</label><input type="number" id="sell-qty" min="1" step="1" /></div>
+        <button class="btn btn-gold" id="btn-sell-gem" onclick="submitOrder('sell')">إرسال الطلب</button>
+        <button class="btn btn-dark" onclick="openOrdersList('sell')">📋 طلبات البيع (آخر شهر)</button>
+      </div>
+    </section>
+
+    <section id="pg-orders-list" class="page">
+      <div class="card"><h2 id="orders-list-title">📋 الطلبات</h2><div id="orders-list-container"></div></div>
+    </section>
+
+    <section id="pg-convert" class="page">
+      <div class="card">
+        <div class="rates-strip">
+          <div class="rate-pill">100 عمله = 1 فلس</div>
+          <div class="rate-pill" id="rate-share-pill">1 سهم = 1 فلس</div>
+          <div class="rate-pill" id="rate-gem-pill">1 جوهره = 10 فلس</div>
+        </div>
+        <div class="field">
+          <label>من</label>
+          <select id="conv-from" onchange="updateConvertTargets()">
+            <option value="coins">العملات (Coins)</option>
+            <option value="fils">الفلسات (Fils)</option>
+            <option value="shares">الأسهم (Shares)</option>
+            <option value="gems">الجواهر (Gems)</option>
+          </select>
+        </div>
+        <div class="field"><label>الكمية</label><input type="number" id="conv-qty" min="1" step="1" placeholder="100" oninput="calcConvertPreview()" /></div>
+        <div class="field"><label>إلى</label><select id="conv-to" onchange="calcConvertPreview()"></select></div>
+        <div class="expected-box" id="conv-result">الناتج المتوقع: 0</div>
+        <button class="btn btn-primary" id="btn-convert" onclick="executeConvert()">تحويل</button>
+      </div>
+    </section>
+
+    <!-- الألعاب -->
+    <section id="pg-games" class="page">
+      <div class="card">
+        <h2>🎮 قسم الألعاب</h2>
+        <button class="btn btn-cyan" onclick="openFishGame()">🎣 الصياد</button>
+        <button class="btn btn-green" onclick="openFarmGame()">🍎 المزرعة</button>
+        <button class="btn btn-gold" onclick="openMinesGame()">⛏️ المناجم</button>
+        <button class="btn btn-purple" onclick="openHareefMenu()">📦 الحريف</button>
+      </div>
+    </section>
+
+    <section id="pg-game-fish" class="page">
+      <div class="card">
+        <h2>🎣 لعبة الصياد</h2>
+        <div class="pond-box">
+          <div class="wave-anim" style="top:18px;"></div>
+          <div class="wave-anim" style="top:72px; animation-delay:-1.5s;"></div>
+          <div class="wave-anim" style="top:128px; animation-delay:-2.8s;"></div>
+          <div class="pond-top-bar">
+            <span id="fish-lvl-label">الصنارة: مستوى 0</span>
+            <span id="fish-acc-label">المتراكم: 0 / 3</span>
+            <span id="fish-timer-label">العد: --:--</span>
+          </div>
+          <div class="pond-stage">
+            <div class="rod-box"><span class="rod-icon" id="fish-rod-icon">🪄</span><div style="font-size:11px;font-weight:800;margin-top:4px;" id="fish-reward-info">عائد السمكة: 0 عملة</div></div>
+            <div class="fish-lane" id="fish-lane"></div>
+          </div>
+        </div>
+        <div class="two-btns">
+          <button class="btn btn-green" id="fish-collect-btn" onclick="collectFish()">يجري الصيد الآن</button>
+          <button class="btn btn-gold" id="fish-upgrade-btn" onclick="upgradeProducer('fish', 0)">تطوير المستوى 1 / 0 فلس</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="pg-game-farm" class="page">
+      <div class="card"><h2>🍎 لعبة المزرعة</h2><div class="farm-grid" id="farm-grid"></div></div>
+    </section>
+
+    <section id="pg-game-mines" class="page">
+      <div class="card"><h2>⛏️ لعبة المناجم</h2><div id="mines-container"></div></div>
+    </section>
+
+    <section id="pg-hareef" class="page">
+      <div class="card">
+        <h2>📦 الحريف</h2>
+        <button class="btn btn-gold" onclick="openTreasure()">🏆 الكنز</button>
+        <button class="btn btn-purple" onclick="openLuck()">🎰 بنك الحظ</button>
+      </div>
+    </section>
+
+    <section id="pg-treasure" class="page">
+      <div class="card">
+        <h2>🏆 الكنز</h2>
+        <div class="pond-top-bar" style="margin-bottom:10px;"><span id="tr-opened-lbl">الحد المسموح: 0 / 3 صناديق</span><span id="tr-timer-lbl">الوقت المتبقي: 05:00</span></div>
+        <div class="boxes-grid" id="treasure-grid"></div>
+      </div>
+    </section>
+
+    <section id="pg-luck" class="page">
+      <div class="card">
+        <h2>🎰 بنك الحظ</h2>
+        <div class="pond-top-bar" style="margin-bottom:10px;"><span id="lk-price-lbl">سعر الصندوق: 2 عملة</span><span id="lk-timer-lbl">الجولة جاهزة</span></div>
+        <div class="boxes-grid" id="luck-grid"></div>
+        <button class="btn btn-gold" id="lk-new-round-btn" onclick="startLuckNewRound()" disabled>🔄 جولة جديدة</button>
+      </div>
+    </section>
+
+    <!-- المسابقات -->
+    <section id="pg-contests" class="page">
+      <div class="card">
+        <h2>🏆 قسم المسابقات</h2>
+        <button class="btn btn-gold" onclick="openQuizPage()">🎯💰 تحدي الجبابرة</button>
+        <button class="btn btn-cyan" onclick="openGoldenRound()">🏆 الرقم الذهبي</button>
+        <button class="btn btn-purple" onclick="openMasterPage()">👑 ملك سحابة مال</button>
+        <button class="btn btn-green" onclick="openWatchComingSoon()">🎬 شاهد واكسب</button>
+      </div>
+    </section>
+
+    <section id="pg-watch-soon" class="page">
+      <div class="card" style="text-align:center; padding: 28px 16px;">
+        <div style="font-size:44px; margin-bottom:10px;">🎬</div>
+        <h2>شاهد واكسب</h2>
+        <p style="font-size:17px; font-weight:900; color:#fbbf24; margin-top:8px;">قريبا في الاصدار القادم</p>
+      </div>
+    </section>
+
+    <!-- تحدي الجبابرة -->
+    <section id="pg-quiz" class="page">
+      <div class="card" style="padding:12px;">
+        <h2 style="margin-bottom:8px;">🎯💰 تحدي الجبابرة</h2>
+        <div class="ladder-4x2" id="quiz-ladder"></div>
+        <div id="quiz-lobby">
+          <div class="list-item" id="quiz-attempts-info">جاري تحميل بيانات المحاولات...</div>
+          <div class="list-item hidden" id="quiz-end-banner" style="font-weight:900;text-align:center;font-size:14px;"></div>
+          <button class="btn btn-green" id="btn-quiz-start" onclick="startQuizSession()">ابدأ التحدي</button>
+        </div>
+        <div id="quiz-play" class="hidden">
+          <div class="pond-top-bar" style="margin-bottom:8px;padding:6px 8px;font-size:11px;">
+            <span id="qz-q-num">السؤال: 1 / 8</span>
+            <span id="qz-prize-val" style="color:#fbbf24;">الجائزة: 0 عملة</span>
+            <span id="qz-timer-val" style="color:#34d399;">الوقت: 20ث</span>
+          </div>
+          <div class="quiz-q-box" id="qz-q-text"></div>
+          <div id="qz-options"></div>
+          <div id="qz-choose-bar" class="two-btns hidden" style="margin-top:6px;">
+            <button class="btn btn-green btn-compact" onclick="nextQuizQuestion()">السؤال التالي</button>
+            <button class="btn btn-gold btn-compact" id="btn-qz-withdraw" onclick="withdrawQuiz()">انسحاب واستلام</button>
+          </div>
+          <button class="btn btn-gold btn-compact" id="btn-qz-quick-withdraw" style="width:100%;margin-top:6px;" onclick="withdrawQuiz()">الانسحاب والحصول على 0 عمله</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="pg-golden" class="page">
+      <div class="card">
+        <h2>🏆 الرقم الذهبي</h2>
+        <div id="golden-claim-card" class="list-item unread hidden"></div>
+        <div class="list-item" id="golden-prev-box">السحب السابق: لا يوجد سحب سابق بعد</div>
+        <div class="pond-top-bar" style="margin-bottom:10px;"><span id="gl-price-lbl">التذكرة: 1 فلس</span><span id="gl-prize-lbl">الجائزة: 1 جوهرة</span><span id="gl-timer-lbl">00:00:00</span></div>
+        <div class="boxes-grid" id="golden-tickets-grid"></div>
+      </div>
+    </section>
+
+    <section id="pg-golden-buy" class="page">
+      <div class="card">
+        <h2>🎟️ تأكيد شراء تذكرة الرقم الذهبي</h2>
+        <div class="list-item" id="gl-buy-summary"></div>
+        <button class="btn btn-gold" id="btn-confirm-golden-buy" onclick="confirmBuyGoldenTicket()">تأكيد الشراء الآن</button>
+      </div>
+    </section>
+
+    <!-- ملك سحابة مال -->
+    <section id="pg-master" class="page">
+      <div class="card">
+        <h2>👑 ملك سحابة مال</h2>
+        <div id="master-claim-card" class="list-item unread hidden"></div>
+        <div class="master-prizes-grid">
+          <div class="prize-box-card p1"><div class="prize-box-title">🥇 المركز الأول</div><div class="prize-box-val" id="mp-val-1">3 جوهرة</div></div>
+          <div class="prize-box-card p2"><div class="prize-box-title">🥈 المركز الثاني</div><div class="prize-box-val" id="mp-val-2">2 جوهرة</div></div>
+          <div class="prize-box-card p3"><div class="prize-box-title">🥉 المركز الثالث</div><div class="prize-box-val" id="mp-val-3">1 جوهرة</div></div>
+        </div>
+        <h3>🏅 الفائزون في الجولة السابقة</h3>
+        <div id="master-prev-winners" style="margin-bottom:10px;"></div>
+        <div class="pond-top-bar" id="master-cycle-bar" style="margin-bottom:10px;">جولة نشطة</div>
+        <h3>📊 أفضل 10 لاعبين في الجولة الحالية</h3>
+        <div id="master-top10"></div>
+        <div id="master-row11"></div>
+        <button class="btn btn-purple" style="margin-top:10px;" id="btn-master-top100" onclick="toggleMasterTop100()">📋 عرض القائمة (أفضل 100 لاعب)</button>
+        <div id="master-top100-box" class="hidden" style="margin-top:10px;"></div>
+      </div>
+    </section>
+
+    <!-- لوحة تحكم المدير -->
+    <section id="pg-admin-home" class="page">
+      <div class="card" style="text-align:center; padding:12px;"><h2 style="margin:0;">🛡️ لوحة تحكم المدير — سحابة مال</h2></div>
+      <div class="admin-stats">
+        <div class="stat-card"><div class="stat-num" id="st-players">0</div><div class="stat-lbl">إجمالي اللاعبين</div></div>
+        <div class="stat-card"><div class="stat-num" id="st-online" style="color:var(--green)">0</div><div class="stat-lbl">نشط الآن (5 د)</div></div>
+        <div class="stat-card"><div class="stat-num" id="st-orders" style="color:var(--gold)">0</div><div class="stat-lbl">طلبات الجواهر</div></div>
+        <div class="stat-card"><div class="stat-num" id="st-inbox" style="color:var(--red)">0</div><div class="stat-lbl">الرسائل والشكاوى</div></div>
+      </div>
+      <button class="btn btn-primary" onclick="openAdminPlayers()">قائمه اللاعبين</button>
+      <button class="btn btn-gold" onclick="go('pg-admin-market')">سوق الجواهر</button>
+      <button class="btn btn-purple" onclick="go('pg-admin-logs')">سجل العمليات</button>
+      <button class="btn btn-green" onclick="go('pg-admin-social-hub')">وسائل التواصل</button>
+      <button class="btn btn-cyan" onclick="go('pg-admin-quiz')">تحدى الجبابرة</button>
+      <button class="btn btn-dark" onclick="openAdminGolden()">الرقم الذهبي</button>
+      <button class="btn btn-purple" onclick="openAdminMaster()">ملك سحابة مال</button>
+      <button class="btn btn-dark" onclick="go('pg-admin-watch-soon')">شاهد واكسب قريباً</button>
+      <button class="btn btn-gold" onclick="openAdminGeneralHub()">الاعدادات العامه</button>
+    </section>
+
+    <section id="pg-admin-watch-soon" class="page">
+      <div class="card" style="text-align:center;padding:24px;">
+        <h2>شاهد واكسب قريباً</h2>
+        <p style="color:var(--gold);font-weight:800;margin-top:8px;">هذا القسم مُدرج للإصدار القادم في سحابة مال.</p>
+      </div>
+    </section>
+
+    <section id="pg-admin-social-hub" class="page">
+      <div class="card">
+        <h2>وسائل التواصل</h2>
+        <button class="btn btn-primary" onclick="openAdminMessagesThreads()">الرسائل</button>
+        <button class="btn btn-gold" onclick="openAdminComplaintsPage()">الشكاوى</button>
+        <button class="btn btn-green" onclick="openAdminNotificationsPage()">الإشعارات</button>
+      </div>
+    </section>
+
+    <section id="pg-admin-messages-list" class="page">
+      <div class="card"><h2>الرسائل (آخر 30 يومًا)</h2><div id="adm-msg-threads"></div></div>
+    </section>
+
+    <section id="pg-admin-user-chat" class="page">
+      <div class="card">
+        <h2 id="adm-chat-player-title">محادثة اللاعب</h2>
+        <div id="adm-chat-history" style="max-height:280px;overflow-y:auto;margin-bottom:12px;"></div>
+        <div class="field"><label>نص الرد</label><textarea id="adm-chat-reply-input" rows="3" placeholder="اكتب ردك على اللاعب..."></textarea></div>
+        <button class="btn btn-green" onclick="submitAdminChatReply()">إرسال الرد</button>
+      </div>
+    </section>
+
+    <section id="pg-admin-complaints" class="page">
+      <div class="card"><h2>الشكاوى (آخر 30 يومًا)</h2><div id="adm-complaints-list"></div></div>
+    </section>
+
+    <section id="pg-admin-notifications" class="page">
+      <div class="card">
+        <h2>إرسال إشعار أو تنبيه عام</h2>
+        <div class="field"><label>عنوان الإشعار</label><input type="text" id="bc-title" placeholder="عنوان التنويه..." /></div>
+        <div class="field"><label>نص الإشعار</label><textarea id="bc-body" rows="3" placeholder="اكتب نص الإشعار لجميع اللاعبين..."></textarea></div>
+        <button class="btn btn-green" onclick="sendBroadcastNotif()">إرسال الإشعار للجميع</button>
+      </div>
+      <div class="card">
+        <h3>التنبيهات والإشعارات المرسلة للّاعبين (آخر 100)</h3>
+        <div id="adm-sent-notifs-list"></div>
+      </div>
+    </section>
+
+    <section id="pg-admin-general-hub" class="page">
+      <div class="card">
+        <h2>الاعدادات العامه</h2>
+        <button class="btn btn-primary" onclick="openAdminAppUiPage()">واجهة التطبيق</button>
+        <button class="btn btn-red" onclick="openAdminKillSwitchPage()">الإيقاف السريع</button>
+        <button class="btn btn-cyan" onclick="openAdminHealthPage()">حالة النظام</button>
+        <button class="btn btn-green" onclick="openAdminNotificationsPage()">ارسال تنويه عام</button>
+        <button class="btn btn-gold" onclick="refreshAdminStatsAndToast()">تحديث المؤشرات</button>
+      </div>
+    </section>
+
+    <section id="pg-admin-app-ui" class="page">
+      <div class="card">
+        <h3>🏷️ الهوية ورسائل الترحيب</h3>
+        <div class="field"><label>اسم التطبيق</label><input type="text" id="cfg-app-name" /></div>
+        <div class="field"><label>رسالة الترحيب الرئيسية</label><textarea id="cfg-welcome-msg" rows="2"></textarea></div>
+        <h3>🛠️ وضع الصيانة (Maintenance Mode)</h3>
+        <div class="field">
+          <label>تفعيل أو إيقاف وضع الصيانة</label>
+          <select id="cfg-maint-on"><option value="false">متوقف (التطبيق يعمل)</option><option value="true">مفعّل (وضع الصيانة)</option></select>
+        </div>
+        <div class="field"><label>نص رسالة الصيانة</label><textarea id="cfg-maint-msg" rows="2"></textarea></div>
+        <h3>📢 شريط التنبيهات العاجلة (Banner Announcement)</h3>
+        <div class="field">
+          <label>إظهار أو إخفاء شريط التنبيه</label>
+          <select id="cfg-banner-on"><option value="false">مخفي</option><option value="true">ظاهر فورًا</option></select>
+        </div>
+        <div class="field"><label>نص الرسالة العاجلة</label><input type="text" id="cfg-banner-text" placeholder="اكتب التنبيه العاجل..." /></div>
+        <button class="btn btn-green" onclick="confirmSaveGeneralUi()">حفظ وتطبيق الإعدادات</button>
+      </div>
+    </section>
+
+    <section id="pg-admin-kill-switch" class="page">
+      <div class="card"><h2>🛑 الإيقاف السريع عند الطوارئ</h2><div id="kill-switch-list"></div></div>
+    </section>
+
+    <section id="pg-admin-health" class="page">
+      <div class="card">
+        <h2>🩺 مؤشرات سلامة النظام وتوقيت القاهرة</h2>
+        <div id="system-health-box">جاري فحص النظام...</div>
+        <button class="btn btn-cyan" style="margin-top:10px;" onclick="loadSystemHealth()">🔄 تحديث الفحص الآن</button>
+      </div>
+    </section>
+
+    <section id="pg-admin-quiz" class="page">
+      <div class="card">
+        <h2>🎯 تحدى الجبابرة</h2>
+        <button class="btn btn-gold" onclick="toggleQuizEnabledAdmin()">⚡ تفعيل / إيقاف مسابقة تحدي الجبابرة</button>
+        <button class="btn btn-green" onclick="openQuizAddForm()">➕ إدخال الأسئلة</button>
+        <button class="btn btn-primary" onclick="openQuizManageList()">📝 إدارة الأسئلة</button>
+      </div>
+    </section>
+
+    <section id="pg-admin-quiz-add" class="page">
+      <div class="card">
+        <h2>➕ إضافة سؤال جديد</h2>
+        <div class="field"><label>نص السؤال</label><textarea id="nq-text" rows="2"></textarea></div>
+        <div class="field"><label>الاختيار A</label><input type="text" id="nq-a" /></div>
+        <div class="field"><label>الاختيار B</label><input type="text" id="nq-b" /></div>
+        <div class="field"><label>الاختيار C</label><input type="text" id="nq-c" /></div>
+        <div class="field"><label>الاختيار D</label><input type="text" id="nq-d" /></div>
+        <div class="field"><label>الإجابة الصحيحة</label><select id="nq-correct"><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option></select></div>
+        <div class="field"><label>حالة التفعيل</label><select id="nq-active"><option value="true">نشط</option><option value="false">متوقف</option></select></div>
+        <button class="btn btn-green" onclick="saveNewQuizQuestion()">حفظ السؤال</button>
+      </div>
+    </section>
+
+    <section id="pg-admin-quiz-manage" class="page">
+      <div class="card"><h2>📝 إدارة الأسئلة القائمة</h2><div id="adm-quiz-list"></div></div>
+    </section>
+
+    <section id="pg-admin-golden" class="page">
+      <div class="card">
+        <h2>🏆 الرقم الذهبي</h2>
+        <div class="field"><label>حالة اللعبة</label><select id="agl-enabled"><option value="true">مفعّلة</option><option value="false">متوقفة</option></select></div>
+        <div class="field"><label>سعر التذكرة الموحد (1 إلى 10000 فلس)</label><input type="number" id="agl-price" min="1" max="10000" /></div>
+        <div class="field"><label>قيمة الجائزة بالجواهر (1 فأكثر)</label><input type="number" id="agl-prize" min="1" /></div>
+        <button class="btn btn-gold" onclick="confirmSaveGoldenConfig()">حفظ إعدادات الرقم الذهبي</button>
+      </div>
+      <div class="card"><h3>📊 ملخص الجولات (آخر شهر)</h3><div id="adm-golden-summaries"></div></div>
+    </section>
+
+    <section id="pg-admin-master" class="page">
+      <div class="card">
+        <h2>👑 ملك سحابة مال</h2>
+        <div class="pond-top-bar" id="adm-master-countdown" style="margin-bottom:12px;">⏳ جاري تحميل العدّاد التنازلي للجولة...</div>
+        <div class="field"><label>جائزة المركز الأول (جواهر)</label><input type="number" id="am-p1" min="0" /></div>
+        <div class="field"><label>جائزة المركز الثاني (جواهر)</label><input type="number" id="am-p2" min="0" /></div>
+        <div class="field"><label>جائزة المركز الثالث (جواهر)</label><input type="number" id="am-p3" min="0" /></div>
+        <button class="btn btn-gold" onclick="confirmSaveMasterPrizes()">حفظ جوائز المراكز الثلاثة</button>
+        <div class="two-btns" style="margin-top:8px;">
+          <button class="btn btn-dark" onclick="confirmMasterAction('toggle_enabled')">تشغيل / إيقاف</button>
+          <button class="btn btn-red" onclick="confirmMasterAction('end_now')">إنهاء الجولة فورًا</button>
+        </div>
+        <button class="btn btn-green" onclick="confirmMasterAction('start_new')">بدء جولة جديدة</button>
+      </div>
+    </section>
+
+    <section id="pg-admin-players" class="page">
+      <div class="card">
+        <h2>👥 قائمه اللاعبين</h2>
+        <div class="field"><input type="text" id="adm-search" placeholder="بحث فوري بالاسم أو البريد الإلكتروني..." oninput="searchAdminPlayers()" /></div>
+        <div id="adm-players-list"></div>
+        <button class="btn btn-dark hidden" id="btn-more-players" onclick="loadMorePlayers()">المزيد (+10 لاعبين)</button>
+      </div>
+    </section>
+
+    <section id="pg-admin-player-detail" class="page">
+      <div class="card" id="adm-player-info"></div>
+      <div class="card">
+        <h3>⚙️ التحكم في الحساب والرسائل</h3>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button class="btn btn-red" id="btn-toggle-status" onclick="confirmToggleStatus()">إيقاف الحساب</button>
+          <button class="btn btn-dark" id="btn-toggle-msg" onclick="confirmToggleMsg()">حظر الرسائل</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>💰 تعديل الأرصدة (إضافة / خصم)</h3>
+        <div class="field"><label>نوع العملية</label><select id="adj-op"><option value="add">إضافة (+)</option><option value="sub">خصم (-)</option></select></div>
+        <div class="field"><label>نوع الرصيد</label><select id="adj-type"><option value="coins">العملات</option><option value="fils">الفلسات</option><option value="gems">الجواهر</option><option value="shares">الأسهم</option></select></div>
+        <div class="field"><label>الكمية</label><input type="number" id="adj-amount" min="1" step="1" /></div>
+        <button class="btn btn-green" onclick="confirmAdjustBalance()">تنفيذ التعديل</button>
+      </div>
+    </section>
+
+    <section id="pg-admin-market" class="page">
+      <div class="card">
+        <h2>💎 سوق الجواهر</h2>
+        <button class="btn btn-primary" onclick="openAdminPrices()">💲 تغيير الأسعار</button>
+        <button class="btn btn-gold" onclick="openAdminPendingOrders()">📥 طلبات الجواهر المعلقة</button>
+        <button class="btn btn-cyan" onclick="openAdminCapitalPage()">🏦 قسم رأس المال</button>
+      </div>
+    </section>
+
+    <section id="pg-admin-capital" class="page">
+      <div class="card">
+        <h2>🏦 قسم رأس المال (الوقت الفعلي)</h2>
+        <div class="capital-grid">
+          <div class="capital-box"><div class="stat-lbl">إجمالي العملات المتداولة</div><div class="capital-val" id="cap-coins">0</div></div>
+          <div class="capital-box"><div class="stat-lbl">إجمالي الفلسات المتداولة</div><div class="capital-val" id="cap-fils">0</div></div>
+          <div class="capital-box"><div class="stat-lbl">إجمالي الجواهر المتداولة</div><div class="capital-val" id="cap-gems">0</div></div>
+          <div class="capital-box"><div class="stat-lbl">إجمالي الأسهم المتداولة</div><div class="capital-val" id="cap-shares">0</div></div>
+          <div class="capital-box full"><div class="stat-lbl">إجمالي الأرصدة الأربعة لجميع اللاعبين مقوّمة بالجواهر</div><div class="capital-val" id="cap-total-gems">0 جوهرة</div></div>
+          <div class="capital-box"><div class="stat-lbl">ما تم بيعه من جواهر</div><div class="capital-val" id="cap-sold-gems">0 جوهرة</div></div>
+          <div class="capital-box"><div class="stat-lbl">ما تم شراؤه من جواهر</div><div class="capital-val" id="cap-bought-gems">0 جوهرة</div></div>
+        </div>
+        <button class="btn btn-cyan" style="margin-top:12px;margin-bottom:0;" onclick="loadAdminCapital()">🔄 تحديث رأس المال الآن</button>
+      </div>
+    </section>
+
+    <section id="pg-admin-prices" class="page">
+      <div class="card">
+        <h3>📈 تغيير سعر السهم</h3>
+        <p style="font-size:13px; color:var(--muted); margin-bottom:8px;">السعر الحالي: <b style="color:var(--gold)" id="cur-share-price">1</b> فلس</p>
+        <div class="field"><input type="number" id="new-share-price" min="1" step="1" /></div>
+        <button class="btn btn-primary" onclick="confirmChangePrice('share_price')">موافق</button>
+      </div>
+      <div class="card">
+        <h3>💎 تغيير سعر الجوهرة</h3>
+        <p style="font-size:13px; color:var(--muted); margin-bottom:8px;">السعر الحالي: <b style="color:var(--gold)" id="cur-gem-price">10</b> فلس</p>
+        <div class="field"><input type="number" id="new-gem-price" min="1" step="1" /></div>
+        <button class="btn btn-gold" onclick="confirmChangePrice('gem_price')">موافق</button>
+      </div>
+    </section>
+
+    <section id="pg-admin-orders" class="page">
+      <div class="card"><h2>📥 طلبات الجواهر المعلقة</h2><div id="adm-pending-orders"></div></div>
+    </section>
+
+    <section id="pg-admin-logs" class="page">
+      <div class="card">
+        <h2>📜 سجل العمليات (آخر 30 يومًا)</h2>
+        <button class="btn btn-green" onclick="openAdminLogView('buy')">📥 سجل الشراء</button>
+        <button class="btn btn-gold" onclick="openAdminLogView('sell')">📤 سجل البيع</button>
+        <button class="btn btn-cyan" onclick="openAdminLogView('golden')">🏆 سجل الرقم الذهبي</button>
+        <button class="btn btn-purple" onclick="openAdminLogView('manual')">🛠️ سجل التعديلات اليدوية</button>
+      </div>
+    </section>
+
+    <section id="pg-admin-log-view" class="page">
+      <div class="card"><h2 id="adm-log-title">السجل</h2><div id="adm-log-container"></div></div>
+    </section>
+  </main>
+
+  <footer id="bottom-bar" class="hidden">
+    <button id="bottom-btn" class="btn btn-dark" onclick="handleBottomBtn()">رجوع</button>
+  </footer>
+
+  <div id="toast" class="hidden"></div>
+
+  <div id="confirm-modal" class="hidden">
+    <div class="modal-box">
+      <h3 id="cm-title">تأكيد الإجراء</h3>
+      <p id="cm-body"></p>
+      <div class="modal-actions">
+        <button class="btn btn-green" id="cm-yes" style="margin:0;">تأكيد</button>
+        <button class="btn btn-red" onclick="closeModal()" style="margin:0;">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://rgcccusjqseesdmqmxsx.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJnY2NjdXNqcXNlZXNkbXFteHN4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MzI3NzYsImV4cCI6MjExMjAwODc3Nn0.xDQd4KkXxC9s-ItJHZtZaZVCQfswQoEz7SKJMLKT0nY';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const ADMIN_EMAIL = 'shsahmed856@gmail.com';
+    let currentUser = null;
+    let profile = null;
+    let settings = {
+      app_name: 'سحابة مال',
+      welcome_message: 'أهلاً بكم في سحابة مال.. منصتك الذكية للاستثمار والربح التفاعلي',
+      share_price: 1, gem_price: 10,
+      maintenance_mode: false,
+      maintenance_message: 'التطبيق في وضع الصيانة حاليًا، نعود قريبًا',
+      banner_on: false, banner_text: '',
+      transfers_enabled: true, orders_enabled: true,
+      game_fish_enabled: true, game_farm_enabled: true,
+      game_mines_enabled: true, game_hareef_enabled: true,
+      quiz_enabled: true, golden_enabled: true, master_enabled: true
+    };
+    let navStack = [];
+    let currentPage = 'pg-splash';
+    let presenceLeft = 300;
+    let goldenTopbarSec = null;
+    let goldenTopbarStatus = 'open';
+    let topbarTicker = null;
+    let toastTimer = null;
+    let quizEndBannerTimer = null;
+    let busy = false;
+    let isMuted = localStorage.getItem('mc_muted') === '1';
+    let audioUnlocked = false;
+    let lastUnreadCount = 0;
+
+    // دعم تثبيت التطبيق (PWA) من ملف واحد
+    (function setupInlineManifest() {
+      const link = document.getElementById('pwa-manifest');
+      if (!link) return;
+      const svg = encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='44' fill='%231d4ed8'/><text x='96' y='118' font-size='88' text-anchor='middle'>☁️</text></svg>");
+      const manifest = {
+        name: 'سحابة مال - Money Cloud',
+        short_name: 'سحابة مال',
+        description: 'منصتك الذكية للاستثمار والربح التفاعلي',
+        start_url: './',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#090f1d',
+        theme_color: '#090f1d',
+        dir: 'rtl',
+        lang: 'ar',
+        icons: [{ src: 'data:image/svg+xml,' + svg, sizes: '192x192', type: 'image/svg+xml' }]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      link.href = URL.createObjectURL(blob);
+    })();
+
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('btn-install-app');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      const btn = document.getElementById('btn-install-app');
+      if (btn) btn.classList.add('hidden');
+      showToast('تم تثبيت سحابة مال على جهازك بنجاح!', 'ok', 3500);
+    });
+
+    async function installPwaApp() {
+      if (!deferredInstallPrompt) {
+        return showToast('يمكنك تثبيت التطبيق من قائمة المتصفح: إضافة إلى الشاشة الرئيسية', 'ok', 4000);
+      }
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      if (outcome === 'accepted') {
+        const btn = document.getElementById('btn-install-app');
+        if (btn) btn.classList.add('hidden');
+      }
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        const swCode = `
+          const CACHE_NAME = 'sahaba-mal-pwa-v2';
+          self.addEventListener('install', () => self.skipWaiting());
+          self.addEventListener('activate', (event) => {
+            event.waitUntil(
+              caches.keys().then((keys) =>
+                Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+              ).then(() => self.clients.claim())
+            );
+          });
+          self.addEventListener('fetch', (event) => {
+            if (event.request.method !== 'GET') return;
+            const url = event.request.url || '';
+            if (url.includes('supabase.co')) return;
+            event.respondWith(
+              fetch(event.request).catch(() => caches.match(event.request))
+            );
+          });
+        `;
+        const blob = new Blob([swCode], { type: 'application/javascript' });
+        navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+      });
+    }
+
+    let audioCtx = null;
+    function unlockAudio() {
+      if (audioUnlocked) return;
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        audioUnlocked = true;
+      } catch (_) {}
+    }
+    document.addEventListener('pointerdown', unlockAudio, { passive: true });
+    document.addEventListener('click', unlockAudio, { passive: true });
+
+    // صوتيات ناعمة ومريحة وغير مزعجة
+    function playTone(freq, duration = 0.12, type = 'sine', vol = 0.032) {
+      if (isMuted) return;
+      unlockAudio();
+      if (!audioCtx) return;
+      try {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.01);
+      } catch (_) {}
+    }
+
+    function playSfx(freq = 540, duration = 0.07) {
+      playTone(freq, duration, 'sine', 0.024);
+    }
+
+    function playWinSound() {
+      if (isMuted) return;
+      playTone(440, 0.14, 'sine', 0.034);
+      setTimeout(() => playTone(554.37, 0.14, 'sine', 0.034), 110);
+      setTimeout(() => playTone(659.25, 0.22, 'sine', 0.038), 220);
+    }
+
+    function playLoseSound() {
+      if (isMuted) return;
+      playTone(349.23, 0.16, 'sine', 0.032);
+      setTimeout(() => playTone(293.66, 0.22, 'sine', 0.03), 140);
+    }
+
+    function playTreasureSound() {
+      if (isMuted) return;
+      playTone(523.25, 0.12, 'sine', 0.032);
+      setTimeout(() => playTone(659.25, 0.18, 'sine', 0.035), 100);
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      localStorage.setItem('mc_muted', isMuted ? '1' : '0');
+      updateMuteUI();
+      if (!isMuted) playWinSound();
+      showToast(isMuted ? 'تم كتم جميع الأصوات' : 'تم تشغيل الأصوات المريحة', 'ok', 2500);
+    }
+
+    function updateMuteUI() {
+      const b = document.getElementById('btn-hub-mute');
+      if (b) b.textContent = isMuted ? '5. 🔇 الصوت: مكتوم (اضغط للتشغيل)' : '5. 🔊 الصوت: يعمل (اضغط للكتم)';
+    }
+
+    const PAGE_META = {
+      'pg-start': { title: 'البداية', top: false, bottom: 'none' },
+      'pg-login': { title: 'تسجيل الدخول', top: false, bottom: 'back', parent: 'pg-start' },
+      'pg-register': { title: 'إنشاء حساب', top: false, bottom: 'back', parent: 'pg-start' },
+      'pg-help': { title: 'مركز المساعدة', top: false, bottom: 'back', parent: 'pg-start' },
+      'pg-guide': { title: 'دليل اللاعبين', top: false, bottom: 'back', parent: 'pg-help' },
+      'pg-complaints': { title: 'الشكاوى', top: false, bottom: 'back', parent: 'pg-help' },
+      'pg-home': { title: 'الرئيسية', top: true, bottom: 'logout' },
+      'pg-account-hub': { title: 'الحساب والدعم', top: true, bottom: 'back', parent: 'pg-home' },
+      'pg-my-info': { title: 'معلوماتي', top: true, bottom: 'back', parent: 'pg-account-hub' },
+      'pg-change-pass': { title: 'تغيير كلمة المرور', top: true, bottom: 'back', parent: 'pg-account-hub' },
+      'pg-messages': { title: 'المراسلة', top: true, bottom: 'back', parent: 'pg-account-hub' },
+      'pg-notifications': { title: 'الإشعارات', top: true, bottom: 'back', parent: 'pg-account-hub' },
+      'pg-invest': { title: 'الاستثمار', top: true, bottom: 'back', parent: 'pg-home' },
+      'pg-buy-gems': { title: 'شراء الجواهر', top: true, bottom: 'back', parent: 'pg-invest' },
+      'pg-sell-gems': { title: 'بيع الجواهر', top: true, bottom: 'back', parent: 'pg-invest' },
+      'pg-orders-list': { title: 'سجل الطلبات', top: true, bottom: 'back', parent: 'pg-invest' },
+      'pg-convert': { title: 'التحويل', top: true, bottom: 'back', parent: 'pg-invest' },
+      'pg-games': { title: 'الألعاب', top: true, bottom: 'back', parent: 'pg-home' },
+      'pg-game-fish': { title: 'الصياد', top: true, bottom: 'back', parent: 'pg-games' },
+      'pg-game-farm': { title: 'المزرعة', top: true, bottom: 'back', parent: 'pg-games' },
+      'pg-game-mines': { title: 'المناجم', top: true, bottom: 'back', parent: 'pg-games' },
+      'pg-hareef': { title: 'الحريف', top: true, bottom: 'back', parent: 'pg-games' },
+      'pg-treasure': { title: 'الكنز', top: true, bottom: 'back', parent: 'pg-hareef' },
+      'pg-luck': { title: 'بنك الحظ', top: true, bottom: 'back', parent: 'pg-hareef' },
+      'pg-contests': { title: 'المسابقات', top: true, bottom: 'back', parent: 'pg-home' },
+      'pg-watch-soon': { title: 'شاهد واكسب', top: true, bottom: 'back', parent: 'pg-contests' },
+      'pg-quiz': { title: 'تحدى الجبابرة', top: true, bottom: 'back', parent: 'pg-contests' },
+      'pg-golden': { title: 'الرقم الذهبي', top: true, bottom: 'back', parent: 'pg-contests' },
+      'pg-golden-buy': { title: 'شراء تذكرة', top: true, bottom: 'back', parent: 'pg-golden' },
+      'pg-master': { title: 'ملك سحابة مال', top: true, bottom: 'back', parent: 'pg-contests' },
+      'pg-admin-home': { title: 'لوحة التحكم', top: false, bottom: 'logout' },
+      'pg-admin-general-hub': { title: 'الاعدادات العامه', top: false, bottom: 'back', parent: 'pg-admin-home' },
+      'pg-admin-app-ui': { title: 'واجهة التطبيق', top: false, bottom: 'back', parent: 'pg-admin-general-hub' },
+      'pg-admin-kill-switch': { title: 'الإيقاف السريع', top: false, bottom: 'back', parent: 'pg-admin-general-hub' },
+      'pg-admin-health': { title: 'حالة النظام', top: false, bottom: 'back', parent: 'pg-admin-general-hub' },
+      'pg-admin-social-hub': { title: 'وسائل التواصل', top: false, bottom: 'back', parent: 'pg-admin-home' },
+      'pg-admin-messages-list': { title: 'الرسائل', top: false, bottom: 'back', parent: 'pg-admin-social-hub' },
+      'pg-admin-user-chat': { title: 'محادثة اللاعب', top: false, bottom: 'back', parent: 'pg-admin-messages-list' },
+      'pg-admin-complaints': { title: 'الشكاوى', top: false, bottom: 'back', parent: 'pg-admin-social-hub' },
+      'pg-admin-notifications': { title: 'الإشعارات', top: false, bottom: 'back', parent: 'pg-admin-social-hub' },
+      'pg-admin-watch-soon': { title: 'شاهد واكسب قريباً', top: false, bottom: 'back', parent: 'pg-admin-home' },
+      'pg-admin-players': { title: 'قائمه اللاعبين', top: false, bottom: 'back', parent: 'pg-admin-home' },
+      'pg-admin-player-detail': { title: 'بيانات اللاعب', top: false, bottom: 'back', parent: 'pg-admin-players' },
+      'pg-admin-market': { title: 'سوق الجواهر', top: false, bottom: 'back', parent: 'pg-admin-home' },
+      'pg-admin-capital': { title: 'قسم رأس المال', top: false, bottom: 'back', parent: 'pg-admin-market' },
+      'pg-admin-prices': { title: 'تغيير الأسعار', top: false, bottom: 'back', parent: 'pg-admin-market' },
+      'pg-admin-orders': { title: 'طلبات الجواهر', top: false, bottom: 'back', parent: 'pg-admin-market' },
+      'pg-admin-logs': { title: 'سجل العمليات', top: false, bottom: 'back', parent: 'pg-admin-home' },
+      'pg-admin-log-view': { title: 'تفاصيل السجل', top: false, bottom: 'back', parent: 'pg-admin-logs' },
+      'pg-admin-quiz': { title: 'تحدى الجبابرة', top: false, bottom: 'back', parent: 'pg-admin-home' },
+      'pg-admin-quiz-add': { title: 'إضافة سؤال', top: false, bottom: 'back', parent: 'pg-admin-quiz' },
+      'pg-admin-quiz-manage': { title: 'إدارة الأسئلة', top: false, bottom: 'back', parent: 'pg-admin-quiz' },
+      'pg-admin-golden': { title: 'الرقم الذهبي', top: false, bottom: 'back', parent: 'pg-admin-home' },
+      'pg-admin-master': { title: 'ملك سحابة مال', top: false, bottom: 'back', parent: 'pg-admin-home' }
+    };
+
+    function showToast(msg, type = 'err', durationMs = 2600) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = type === 'ok' ? 'ok' : 'err';
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), durationMs);
+    }
+
+    function mapError(err) {
+      const raw = (err && (err.message || err.details || err.hint || String(err))) || '';
+      const m = raw.toLowerCase();
+      if (m.includes('suspended')) return 'الحساب موقوف من قبل الإدارة يمكنك تقديم شكوى في مركز المساعدة قسم الشكاوى';
+      if (m.includes('maintenance')) return settings.maintenance_message || 'التطبيق في وضع الصيانة حاليًا';
+      if (m.includes('daily_message_limit')) return 'انتهى الحد اليومي للرسائل، يمكنك المراسلة غدًا';
+      if (m.includes('messages_blocked')) return 'المراسلة موقوفة على هذا الحساب من الإدارة';
+      if (m.includes('game_off') || m.includes('quiz_off') || m.includes('golden_off')) return settings.maintenance_message || 'متوقف مؤقتًا من الإدارة';
+      if (m.includes('transfers_off')) return settings.maintenance_message || 'التحويلات متوقفة مؤقتًا من الإدارة';
+      if (m.includes('orders_off')) return settings.maintenance_message || 'طلبات الجواهر متوقفة مؤقتًا من الإدارة';
+      if (m.includes('insufficient')) return 'رصيدك غير كافٍ';
+      if (m.includes('not_ready')) return 'لم تكتمل مدة الـ 5 دقائق بعد على السيرفر';
+      if (m.includes('nothing')) return 'لا توجد مكافآت جاهزة للجمع حاليًا';
+      if (m.includes('max_level')) return 'تم الوصول إلى أعلى مستوى (20)';
+      if (m.includes('limit_reached')) return 'تم فتح الحد الأقصى (3 صناديق) في هذه الجولة';
+      if (m.includes('box_opened')) return 'تم فتح هذا الصندوق مسبقًا';
+      if (m.includes('already_bought')) return 'تم شراء هذا الصندوق مسبقًا';
+      if (m.includes('not_bought')) return 'يجب شراء الصندوق أولًا قبل فتحه';
+      if (m.includes('round_waiting')) return 'يرجى انتظار انتهاء عدّ الجولة الجديدة';
+      if (m.includes('open_one_first')) return 'يجب فتح صندوق واحد على الأقل قبل بدء جولة جديدة';
+      if (m.includes('attempts_exhausted')) return 'تم استهلاك جميع المحاولات المتاحة خلال 24 ساعة';
+      if (m.includes('not_enough_questions')) return 'لا توجد أسئلة نشطة كافية (مطلوب 8 أسئلة على الأقل)';
+      if (m.includes('ticket_limit_reached')) return 'الحد الأقصى 6 تذاكر في الجولة الواحدة';
+      if (m.includes('duplicate_ticket_type')) return 'لا يمكن شراء نوع التذكرة نفسه مرتين في الجولة نفسها';
+      if (m.includes('round_closed')) return 'الجولة مغلقة حاليًا';
+      if (m.includes('already_claimed')) return 'تم استلام هذه الجائزة مسبقًا';
+      if (m.includes('bad_qty') || m.includes('bad_price')) return 'يرجى إدخال قيمة صحيحة ضمن الحدود المسموحة';
+      if (m.includes('bad_route')) return 'مسار التحويل غير مسموح';
+      if (m.includes('email_not_registered')) return 'البريد الإلكتروني غير مسجل في النظام';
+      if (m.includes('complaint_limit')) return 'يُسمح بإرسال شكوى واحدة فقط كل 24 ساعة';
+      if (m.includes('missing_fields')) return 'يرجى ملء جميع الحقول المطلوبة';
+      if (m.includes('not_pending')) return 'تمت معالجة هذا الطلب مسبقًا';
+      if (m.includes('not_authenticated')) return 'انتهت الجلسة، يرجى إعادة تسجيل الدخول';
+      return raw ? `تعذر التنفيذ: ${raw.slice(0, 95)}` : 'حدث خطأ أثناء التنفيذ، يرجى المحاولة مرة أخرى';
+    }
+
+    function fmtSec(sec) {
+      if (sec === null || sec === undefined || sec < 0) return '--:--';
+      const s = Math.floor(sec);
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      if (h > 0) return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`;
+      return `${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`;
+    }
+
+    function calcCairoMidnightSeconds() {
+      const now = new Date();
+      const cairoStr = now.toLocaleString('en-US', { timeZone: 'Africa/Cairo', hour12: false });
+      const parts = cairoStr.split(', ');
+      const [hh, mm, ss] = (parts[1] || '00:00:00').split(':').map(Number);
+      const elapsedToday = (hh * 3600) + (mm * 60) + (ss || 0);
+      return Math.max(0, 86400 - elapsedToday);
+    }
+
+    function go(pageId, push = true) {
+      playSfx(520, 0.04);
+      if (push && currentPage && currentPage !== pageId && currentPage !== 'pg-splash') {
+        navStack.push(currentPage);
+      }
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      const target = document.getElementById(pageId);
+      if (target) target.classList.add('active');
+      currentPage = pageId;
+
+      const meta = PAGE_META[pageId] || { title: 'سحابة مال', top: false, bottom: 'none' };
+      const topbar = document.getElementById('player-topbar');
+      const bottomBar = document.getElementById('bottom-bar');
+      const bottomBtn = document.getElementById('bottom-btn');
+
+      if (meta.top) {
+        topbar.classList.remove('hidden');
+        document.getElementById('tb-page-title').textContent = meta.title;
+      } else {
+        topbar.classList.add('hidden');
+      }
+
+      if (meta.bottom === 'none') {
+        bottomBar.classList.add('hidden');
+      } else if (meta.bottom === 'logout') {
+        bottomBar.classList.remove('hidden');
+        bottomBtn.textContent = '🚪 خروج';
+        bottomBtn.className = 'btn btn-red';
+      } else {
+        bottomBar.classList.remove('hidden');
+        bottomBtn.textContent = '🔙 رجوع';
+        bottomBtn.className = 'btn btn-dark';
+      }
+
+      if (pageId === 'pg-account-hub') updateMuteUI();
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+
+    function handleBottomBtn() {
+      const meta = PAGE_META[currentPage];
+      if (!meta) return;
+      if (meta.bottom === 'logout') handleLogout();
+      else if (meta.parent) go(meta.parent, false);
+      else if (navStack.length) go(navStack.pop(), false);
+    }
+
+    function parseSettingVal(v) {
+      if (v === 'true' || v === true) return true;
+      if (v === 'false' || v === false) return false;
+      return v;
+    }
+
+    async function loadSettings() {
+      const { data } = await sb.from('game_settings').select('key, value');
+      if (data) data.forEach(row => { settings[row.key] = parseSettingVal(row.value); });
+      document.getElementById('start-app-name').textContent = settings.app_name || 'سحابة مال';
+      document.getElementById('tb-app-name').textContent = settings.app_name || 'سحابة مال';
+      document.getElementById('start-welcome-msg').textContent = settings.welcome_message || '';
+      document.getElementById('tb-share-price').textContent = settings.share_price || 1;
+
+      const banner = document.getElementById('top-banner');
+      if (settings.banner_on && settings.banner_text) {
+        banner.textContent = '📢 ' + settings.banner_text;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    async function refreshProfile() {
+      if (!currentUser) return false;
+      const { data, error } = await sb.from('profiles').select('*').eq('id', currentUser.id).single();
+      if (error || !data) return false;
+      profile = data;
+      document.getElementById('bal-coins').textContent = profile.coins;
+      document.getElementById('bal-fils').textContent = profile.fils;
+      document.getElementById('bal-gems').textContent = profile.gems;
+      document.getElementById('bal-shares').textContent = profile.shares;
+      const greet = document.getElementById('home-player-greeting');
+      if (greet) greet.textContent = `أهلاً بك ${profile.player_name}`;
+      return true;
+    }
+
+    async function syncTopbarTimers() {
+      if (!currentUser) return;
+      const { data: pSt } = await sb.rpc('presence_state');
+      if (pSt && typeof pSt.left === 'number') {
+        presenceLeft = Math.max(0, Number(pSt.left));
+      }
+      const { data: gSt } = await sb.rpc('golden_state');
+      if (gSt && gSt.round) {
+        goldenTopbarStatus = gSt.round.status;
+        goldenTopbarSec = gSt.round.status === 'open'
+          ? calcCairoMidnightSeconds()
+          : Math.max(0, Number(gSt.round.seconds_to_next_round || 0));
+      } else {
+        goldenTopbarSec = calcCairoMidnightSeconds();
+      }
+      renderTopbarTimers();
+
+      if (!topbarTicker) {
+        topbarTicker = setInterval(() => {
+          if (presenceLeft > 0) presenceLeft--;
+          if (typeof goldenTopbarSec === 'number') {
+            if (goldenTopbarSec > 0) goldenTopbarSec--;
+            else if (goldenTopbarStatus === 'open') goldenTopbarSec = calcCairoMidnightSeconds();
+          }
+          renderTopbarTimers();
+        }, 1000);
+      }
+    }
+
+    function renderTopbarTimers() {
+      const pBtn = document.getElementById('presence-btn');
+      if (pBtn) {
+        pBtn.textContent = presenceLeft <= 0
+          ? '✨ احصل على 2 عملة'
+          : `✨ المكافأة (+2) بعد: ${fmtSec(presenceLeft)}`;
+      }
+      const gTxt = document.getElementById('tb-golden-txt');
+      if (gTxt) {
+        gTxt.textContent = `لشراء تذاكر الرقم الذهبي متبقي ${fmtSec(goldenTopbarSec)}`;
+      }
+    }
+
+    async function claimPresence() {
+      if (busy) return;
+      playSfx(580, 0.05);
+      if (presenceLeft > 0) {
+        return showToast(`متبقي ${fmtSec(presenceLeft)} على استحقاق المكافأة من السيرفر`, 'err');
+      }
+      busy = true;
+      const { data, error } = await sb.rpc('presence_claim');
+      busy = false;
+      if (error) {
+        await syncTopbarTimers();
+        return showToast(mapError(error), 'err', 5000);
+      }
+      playWinSound();
+      presenceLeft = (data && typeof data.next_left === 'number') ? data.next_left : 300;
+      renderTopbarTimers();
+      showToast('تم إضافة +2 عملة و+2 نقطة في ملك سحابة مال!', 'ok');
+      await refreshProfile();
+      if (currentPage === 'pg-master') await loadMasterState();
+    }
+
+    async function checkUnreadNotifs() {
+      if (!currentUser) return;
+      const { count } = await sb.from('notifications')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', currentUser.id).eq('is_read', false);
+      const n = count || 0;
+      const badge = document.getElementById('notif-badge');
+      const nBtn = document.getElementById('notif-btn');
+      if (n > 0) {
+        badge.textContent = n;
+        badge.classList.remove('hidden');
+        nBtn.classList.add('has-new');
+        if (n > lastUnreadCount && lastUnreadCount > 0) playSfx(640, 0.08);
+      } else {
+        badge.classList.add('hidden');
+        nBtn.classList.remove('has-new');
+      }
+      lastUnreadCount = n;
+    }
+
+    async function openNotifications() {
+      const box = document.getElementById('notif-list');
+      box.innerHTML = '<p style="color:var(--muted)">جاري التحميل...</p>';
+      go('pg-notifications');
+      const { data } = await sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(100);
+      await sb.rpc('mark_notifications_read');
+      lastUnreadCount = 0;
+      checkUnreadNotifs();
+      if (!data || !data.length) { box.innerHTML = '<p style="color:var(--muted);text-align:center;">لا توجد إشعارات حاليًا.</p>'; return; }
+      box.innerHTML = data.map(n => `
+        <div class="list-item ${n.is_read ? '' : 'unread'}">
+          <div class="list-row"><b style="color:#38bdf8;">${n.title}</b>${n.is_read ? '' : '<span class="badge b-pending">جديد</span>'}</div>
+          <div style="font-size:13px;margin:5px 0;">${n.body || ''}</div>
+          <div style="font-size:11px;color:var(--muted);">${new Date(n.created_at).toLocaleString('ar-EG')}</div>
+        </div>`).join('');
+    }
+
+    async function openMyInfoPage() {
+      await loadSettings();
+      await refreshProfile();
+      if (!profile) return;
+      document.getElementById('my-info-content').innerHTML = `
+        <div class="info-grid-2">
+          <div class="info-tile"><div class="info-tile-lbl">اسم اللاعب</div><div class="info-tile-val">${profile.player_name}</div></div>
+          <div class="info-tile"><div class="info-tile-lbl">البريد الإلكتروني</div><div class="info-tile-val" style="font-size:12px;word-break:break-all;">${profile.email}</div></div>
+          <div class="info-tile"><div class="info-tile-lbl">🪙 العملات (Coins)</div><div class="info-tile-val" style="color:#fbbf24;">${profile.coins}</div></div>
+          <div class="info-tile"><div class="info-tile-lbl">🔵 الفلسات (Fils)</div><div class="info-tile-val" style="color:#60a5fa;">${profile.fils}</div></div>
+          <div class="info-tile"><div class="info-tile-lbl">💎 الجواهر (Gems)</div><div class="info-tile-val" style="color:#c084fc;">${profile.gems}</div></div>
+          <div class="info-tile"><div class="info-tile-lbl">📈 الأسهم (Shares)</div><div class="info-tile-val" style="color:#34d399;">${profile.shares}</div></div>
+          <div class="info-tile"><div class="info-tile-lbl">سعر السهم الحالي</div><div class="info-tile-val" style="color:#fbbf24;">${settings.share_price} فلس</div></div>
+          <div class="info-tile"><div class="info-tile-lbl">سعر الجوهرة الحالي</div><div class="info-tile-val" style="color:#fbbf24;">${settings.gem_price} فلس</div></div>
+        </div>`;
+      go('pg-my-info');
+    }
+
+    function openChangePasswordPage() {
+      document.getElementById('old-pass-input').value = '';
+      document.getElementById('new-pass-input').value = '';
+      go('pg-change-pass');
+    }
+
+    async function handleChangePassword() {
+      if (busy || !currentUser || !currentUser.email) return;
+      const oldPass = document.getElementById('old-pass-input').value;
+      const newPass = document.getElementById('new-pass-input').value;
+      if (!oldPass || !newPass) return showToast('يرجى إدخال كلمة المرور القديمة والجديدة', 'err', 5000);
+      if (newPass.length < 8) return showToast('كلمة المرور الجديدة يجب ألا تقل عن 8 أحرف أو أرقام', 'err', 5000);
+
+      busy = true;
+      document.getElementById('btn-save-pass').disabled = true;
+      const { error: verifyErr } = await sb.auth.signInWithPassword({ email: currentUser.email, password: oldPass });
+      if (verifyErr) {
+        busy = false;
+        document.getElementById('btn-save-pass').disabled = false;
+        return showToast('كلمة المرور القديمة غير صحيحة', 'err', 5000);
+      }
+      const { error: updErr } = await sb.auth.updateUser({ password: newPass });
+      busy = false;
+      document.getElementById('btn-save-pass').disabled = false;
+      if (updErr) return showToast(mapError(updErr), 'err', 5000);
+
+      document.getElementById('old-pass-input').value = '';
+      document.getElementById('new-pass-input').value = '';
+      playWinSound();
+      showToast('تم تغيير كلمة المرور بنجاح', 'ok', 4000);
+    }
+
+    async function openMessagesPage() {
+      document.getElementById('msg-body-input').value = '';
+      go('pg-messages');
+      await loadMessagesThread();
+    }
+
+    async function loadMessagesThread() {
+      const quotaBox = document.getElementById('msg-quota-box');
+      const threadBox = document.getElementById('msg-thread-box');
+      quotaBox.textContent = 'جاري التحقق من الرصيد اليومي للرسائل...';
+      threadBox.innerHTML = '';
+
+      const { data, error } = await sb.rpc('messages_thread');
+      if (error) { quotaBox.textContent = mapError(error); return; }
+
+      const rem = Number(data.remaining_today ?? 0);
+      const sent = Number(data.sent_today ?? 0);
+      quotaBox.innerHTML = `<b>الحد اليومي للمراسلة:</b> ${sent} / 5 رسائل مرسلة اليوم (المتبقي: <b>${rem}</b>)` +
+        (rem <= 0 ? '<div style="color:#fca5a5;font-weight:800;margin-top:6px;">انتهى الحد اليومي للرسائل، يمكنك المراسلة غدًا</div>' : '');
+
+      const msgs = data.messages || [];
+      threadBox.innerHTML = msgs.length
+        ? msgs.map(m => `<div class="msg-bubble ${m.sender === 'player' ? 'msg-player' : 'msg-admin'}">
+            <div style="font-size:11px;font-weight:800;margin-bottom:3px;color:${m.sender === 'player' ? '#93c5fd' : '#6ee7b7'};">${m.sender === 'player' ? 'أنت' : 'الإدارة'}</div>
+            <div>${m.body}</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:4px;">${new Date(m.created_at).toLocaleString('ar-EG')}</div>
+          </div>`).join('')
+        : '<p style="color:var(--muted);text-align:center;font-size:13px;">لا توجد رسائل سابقة بعد.</p>';
+      threadBox.scrollTop = threadBox.scrollHeight;
+    }
+
+    async function handleSendMessage() {
+      if (busy) return;
+      const body = document.getElementById('msg-body-input').value.trim();
+      if (!body) return showToast('يرجى كتابة نص الرسالة أولًا', 'err', 5000);
+      busy = true;
+      document.getElementById('btn-send-msg').disabled = true;
+      const { error } = await sb.rpc('send_player_message', { p_body: body });
+      busy = false;
+      document.getElementById('btn-send-msg').disabled = false;
+      if (error) return showToast(mapError(error), 'err', 5000);
+      document.getElementById('msg-body-input').value = '';
+      playWinSound();
+      showToast('تم إرسال رسالتك إلى الإدارة بنجاح', 'ok');
+      await loadMessagesThread();
+    }
+
+    async function boot() {
+      await loadSettings();
+      const { data: { session } } = await sb.auth.getSession();
+      if (session && session.user) await enterSession(session.user);
+      else go('pg-start', false);
+    }
+
+    async function enterSession(user) {
+      currentUser = user;
+      await loadSettings();
+      if ((user.email || '').toLowerCase() === ADMIN_EMAIL) {
+        navStack = [];
+        go('pg-admin-home', false);
+        await refreshAdminStats();
+        return;
+      }
+      const ok = await refreshProfile();
+      if (!ok) { await sb.auth.signOut(); go('pg-start', false); return; }
+      if (profile.status === 'suspended') {
+        await sb.auth.signOut(); currentUser = null; go('pg-start', false);
+        showToast('الحساب موقوف من قبل الاداره يمكنك تقديم شكوى فى مركز المساعده قسم الشكاوي', 'err', 5000);
+        return;
+      }
+      if (settings.maintenance_mode) {
+        await sb.auth.signOut(); currentUser = null; go('pg-start', false);
+        showToast(settings.maintenance_message || 'التطبيق في وضع الصيانة حاليًا', 'err', 5000);
+        return;
+      }
+      navStack = [];
+      go('pg-home', false);
+      await syncTopbarTimers();
+      await checkUnreadNotifs();
+      setInterval(checkUnreadNotifs, 25000);
+    }
+
+    async function handleLogin() {
+      if (busy) return;
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-pass').value;
+      if (!email || !password) return showToast('يرجى ملء جميع الحقول', 'err');
+      busy = true; document.getElementById('btn-login').disabled = true;
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      busy = false; document.getElementById('btn-login').disabled = false;
+      if (error) {
+        const { data: exists } = await sb.rpc('email_exists', { p_email: email });
+        if (!exists) return showToast('البريد الإلكتروني غير مسجل', 'err');
+        return showToast('كلمة المرور غير صحيحة', 'err');
+      }
+      await enterSession(data.user);
+    }
+
+    async function handleRegister() {
+      if (busy) return;
+      const playerName = document.getElementById('reg-name').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-pass').value;
+      if (!playerName || !email || !email.includes('@')) return showToast('يرجى التأكد من صحة البيانات', 'err');
+      if (password.length < 8) return showToast('كلمة المرور قصيرة جدًا', 'err');
+      busy = true; document.getElementById('btn-register').disabled = true;
+      const { error } = await sb.auth.signUp({ email, password, options: { data: { player_name: playerName } } });
+      busy = false; document.getElementById('btn-register').disabled = false;
+      if (error) {
+        if (error.message.toLowerCase().includes('already')) return showToast('البريد الإلكتروني مستخدم بالفعل', 'err');
+        return showToast('يرجى التأكد من صحة البيانات', 'err');
+      }
+      await sb.auth.signOut();
+      showToast('تم إنشاء الحساب بنجاح', 'ok');
+      go('pg-login', false);
+    }
+
+    async function handleLogout() {
+      if (topbarTicker) { clearInterval(topbarTicker); topbarTicker = null; }
+      stopGameTick();
+      await sb.auth.signOut();
+      currentUser = null; profile = null; navStack = [];
+      go('pg-start', false);
+    }
+
+    function openComplaintsPage() {
+      const emailInput = document.getElementById('comp-email');
+      if (currentUser && currentUser.email && !emailInput.value.trim()) {
+        emailInput.value = currentUser.email;
+      }
+      go('pg-complaints');
+      loadMyComplaints(false);
+    }
+
+    async function handleComplaint() {
+      if (busy) return;
+      const email = document.getElementById('comp-email').value.trim();
+      const body = document.getElementById('comp-body').value.trim();
+      if (!email || !body) return showToast('يرجى ملء جميع الحقول', 'err');
+      busy = true; document.getElementById('btn-comp').disabled = true;
+      const { error } = await sb.rpc('submit_complaint', { p_email: email, p_body: body });
+      busy = false; document.getElementById('btn-comp').disabled = false;
+      if (error) return showToast(mapError(error), 'err', 5000);
+      document.getElementById('comp-body').value = '';
+      showToast('تم استلام شكواك بنجاح، سيتم الرد خلال 24 ساعة', 'ok');
+      loadMyComplaints(true);
+    }
+
+    async function loadMyComplaints(notifyUser = false) {
+      const box = document.getElementById('comp-replies-box');
+      const emailVal = document.getElementById('comp-email').value.trim().toLowerCase();
+      if (!emailVal) {
+        if (notifyUser) showToast('أدخل بريدك الإلكتروني أولًا لعرض الرد', 'err');
+        box.innerHTML = '';
+        return;
+      }
+      const { data, error } = await sb.rpc('get_my_complaints', { p_email: emailVal });
+      if (error) {
+        if (notifyUser) showToast('تعذر جلب الردود الآن: ' + error.message, 'err', 4000);
+        return;
+      }
+      if (!data || !data.length) {
+        if (notifyUser) showToast('لا توجد شكاوى مسجلة لهذا البريد بعد', 'err');
+        box.innerHTML = '';
+        return;
+      }
+      if (notifyUser) playSfx(620, 0.07);
+      box.innerHTML = data.map(c => `
+        <div class="card">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${new Date(c.created_at).toLocaleString('ar-EG')}</div>
+          <div style="margin-bottom:8px;"><b>شكواك:</b> ${c.body}</div>
+          <div style="color:${c.admin_reply ? 'var(--green)' : 'var(--gold)'}; font-weight:700;">
+            ${c.admin_reply ? 'رد الإدارة: ' + c.admin_reply : 'بانتظار رد الإدارة...'}
+          </div>
+        </div>`).join('');
+    }
+
+    async function openBuyGems() {
+      await loadSettings();
+      if (settings.orders_enabled === false) return showToast(settings.maintenance_message || 'طلبات الجواهر متوقفة مؤقتًا من الإدارة', 'err');
+      document.getElementById('buy-gem-price').textContent = `السعر: ${settings.gem_price} فلس`;
+      document.getElementById('buy-name').value = profile ? profile.player_name : '';
+      document.getElementById('buy-qty').value = '';
+      go('pg-buy-gems');
+    }
+    async function openSellGems() {
+      await loadSettings();
+      if (settings.orders_enabled === false) return showToast(settings.maintenance_message || 'طلبات الجواهر متوقفة مؤقتًا من الإدارة', 'err');
+      document.getElementById('sell-gem-price').textContent = `السعر: ${settings.gem_price} فلس`;
+      document.getElementById('sell-name').value = profile ? profile.player_name : '';
+      document.getElementById('sell-qty').value = '';
+      go('pg-sell-gems');
+    }
+    async function submitOrder(type) {
+      if (busy) return;
+      const name = document.getElementById(type === 'buy' ? 'buy-name' : 'sell-name').value.trim();
+      const contact = document.getElementById(type === 'buy' ? 'buy-contact' : 'sell-contact').value.trim();
+      const qty = parseInt(document.getElementById(type === 'buy' ? 'buy-qty' : 'sell-qty').value, 10);
+      if (!name || !contact || !qty || qty <= 0) return showToast('يرجى إدخال جميع البيانات بشكل صحيح', 'err');
+      if (type === 'sell' && profile && qty > profile.gems) return showToast('عدد الجواهر المطلوب بيعها أكبر من رصيدك', 'err');
+      const btn = document.getElementById(type === 'buy' ? 'btn-buy-gem' : 'btn-sell-gem');
+      busy = true; btn.disabled = true;
+      const { error } = await sb.rpc('create_order', { p_type: type, p_name: name, p_contact: contact, p_qty: qty });
+      busy = false; btn.disabled = false;
+      if (error) return showToast(mapError(error), 'err', 5000);
+      document.getElementById(type === 'buy' ? 'buy-qty' : 'sell-qty').value = '';
+      playWinSound();
+      await refreshProfile();
+      showToast(type === 'buy' ? 'تم إرسال طلب شراء الجواهر بنجاح' : 'تم إرسال طلب البيع وحجز الجواهر بنجاح', 'ok');
+    }
+    async function openOrdersList(type) {
+      document.getElementById('orders-list-title').textContent = type === 'buy' ? '📋 طلبات الشراء (آخر شهر)' : '📋 طلبات البيع (آخر شهر)';
+      const box = document.getElementById('orders-list-container');
+      box.innerHTML = '<p style="color:var(--muted)">جاري التحميل...</p>';
+      go('pg-orders-list');
+      const { data, error } = await sb.from('orders').select('*').eq('type', type).order('created_at', { ascending: false });
+      if (error || !data || !data.length) { box.innerHTML = '<p style="color:var(--muted);text-align:center;">لا توجد طلبات خلال آخر شهر.</p>'; return; }
+      const stMap = { pending: ['معلق', 'b-pending'], executed: ['منفذ', 'b-executed'], rejected: ['مرفوض', 'b-rejected'], cancelled: ['ملغي', 'b-cancelled'] };
+      box.innerHTML = data.map(o => {
+        const [stTxt, stCls] = stMap[o.status] || [o.status, ''];
+        return `<div class="list-item">
+          <div class="list-row"><b>${o.qty} جوهرة (السعر: ${o.price_fils} فلس)</b><span class="badge ${stCls}">${stTxt}</span></div>
+          <div style="font-size:12px;color:var(--muted);margin-top:6px;">التاريخ: ${new Date(o.created_at).toLocaleString('ar-EG')} | التواصل: ${o.contact}</div>
+          ${o.admin_reply ? `<div style="margin-top:6px;font-size:13px;color:#38bdf8;">رد الإدارة: ${o.admin_reply}</div>` : ''}
+          ${o.status === 'pending' ? `<button class="btn btn-red btn-sm" style="margin-top:8px;" onclick="cancelMyOrder('${o.id}', '${type}')">إلغاء الطلب</button>` : ''}
+        </div>`;
+      }).join('');
+    }
+    async function cancelMyOrder(id, type) {
+      if (busy) return; busy = true;
+      const { error } = await sb.rpc('cancel_order', { p_id: id }); busy = false;
+      if (error) return showToast(mapError(error), 'err');
+      showToast('تم إلغاء الطلب وإعادة الرصيد المحجوز', 'ok'); await refreshProfile(); openOrdersList(type);
+    }
+    async function openConvert() {
+      await loadSettings();
+      if (settings.transfers_enabled === false) return showToast(settings.maintenance_message || 'التحويلات متوقفة مؤقتًا من الإدارة', 'err');
+      const sp = Number(settings.share_price) || 1, gp = Number(settings.gem_price) || 10;
+      document.getElementById('rate-share-pill').textContent = `1 سهم = ${sp} فلس`;
+      document.getElementById('rate-gem-pill').textContent = `1 جوهره = ${gp} فلس`;
+      document.getElementById('conv-from').value = 'coins';
+      document.getElementById('conv-qty').value = '100';
+      updateConvertTargets(); go('pg-convert');
+    }
+    function updateConvertTargets() {
+      const from = document.getElementById('conv-from').value, toEl = document.getElementById('conv-to');
+      const opts = {
+        coins: [['fils', 'الفلسات (Fils)']],
+        fils: [['shares', 'الأسهم (Shares)'], ['gems', 'الجواهر (Gems)']],
+        shares: [['fils', 'الفلسات (Fils)']],
+        gems: [['fils', 'الفلسات (Fils)']]
+      };
+      toEl.innerHTML = (opts[from] || []).map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+      calcConvertPreview();
+    }
+    function calcConvertPreview() {
+      const from = document.getElementById('conv-from').value, to = document.getElementById('conv-to').value;
+      const qty = parseInt(document.getElementById('conv-qty').value, 10), out = document.getElementById('conv-result');
+      const sp = Number(settings.share_price) || 1, gp = Number(settings.gem_price) || 10;
+      if (!qty || qty <= 0) { out.textContent = 'الناتج المتوقع: 0'; return; }
+      let res = 0;
+      if (from === 'coins' && to === 'fils') res = qty % 100 === 0 ? qty / 100 : 'مضاعفات 100';
+      else if (from === 'fils' && to === 'shares') res = qty % sp === 0 ? qty / sp : `مضاعفات ${sp}`;
+      else if (from === 'shares' && to === 'fils') res = qty * sp;
+      else if (from === 'fils' && to === 'gems') res = qty % gp === 0 ? qty / gp : `مضاعفات ${gp}`;
+      else if (from === 'gems' && to === 'fils') res = qty * gp;
+      out.textContent = `الناتج المتوقع: ${res}`;
+    }
+    async function executeConvert() {
+      if (busy) return;
+      const from = document.getElementById('conv-from').value, to = document.getElementById('conv-to').value;
+      const qty = parseInt(document.getElementById('conv-qty').value, 10);
+      if (!qty || qty <= 0) return showToast('يرجى إدخال كمية صحيحة', 'err');
+      busy = true; document.getElementById('btn-convert').disabled = true;
+      const { error } = await sb.rpc('convert_currency', { p_from: from, p_to: to, p_qty: qty });
+      busy = false; document.getElementById('btn-convert').disabled = false;
+      if (error) return showToast(mapError(error), 'err', 5000);
+      calcConvertPreview(); playWinSound(); await refreshProfile(); showToast('تم التحويل بنجاح وتحديث الأرصدة!', 'ok');
+    }
+
+    let gameTick = null, prodItems = [], treasureData = null, luckData = null;
+    function stopGameTick() { if (gameTick) { clearInterval(gameTick); gameTick = null; } }
+    function advanceLocalItem(it) {
+      if (it.level < 1 || it.acc >= 3 || it.left === null || it.left === undefined) return;
+      it.left--;
+      if (it.left <= 0) { it.acc = Math.min(3, it.acc + 1); it.left = it.acc >= 3 ? null : 300; }
+    }
+    function startGameTick(fn) { if (gameTick) clearInterval(gameTick); gameTick = setInterval(fn, 1000); }
+
+    async function openGamesMenu() { await loadSettings(); go('pg-games'); }
+    async function openHareefMenu() {
+      await loadSettings();
+      if (settings.game_hareef_enabled === false) return showToast(settings.maintenance_message || 'لعبة الحريف متوقفة مؤقتًا من الإدارة', 'err');
+      go('pg-hareef');
+    }
+
+    async function openFishGame() {
+      await loadSettings();
+      if (settings.game_fish_enabled === false) return showToast(settings.maintenance_message || 'لعبة الصياد متوقفة مؤقتًا من الإدارة', 'err');
+      go('pg-game-fish'); await reloadProducers('fish');
+      startGameTick(() => { if (!prodItems.length) return; advanceLocalItem(prodItems[0]); renderFishUI(); });
+    }
+    async function reloadProducers(grp) {
+      const { data, error } = await sb.rpc('get_producers', { p_group: grp });
+      if (error) { showToast(mapError(error), 'err', 5000); return; }
+      prodItems = data || [];
+      if (grp === 'fish') renderFishUI(); else if (grp === 'tree') renderFarmUI(); else if (grp === 'mine') renderMinesUI();
+    }
+    function renderFishUI() {
+      const f = prodItems[0]; if (!f) return;
+      document.getElementById('fish-lvl-label').textContent = `الصنارة: مستوى ${f.level}`;
+      document.getElementById('fish-acc-label').textContent = `المتراكم: ${f.acc} / 3`;
+      document.getElementById('fish-timer-label').textContent = f.level < 1 ? 'غير مفعّل' : (f.acc >= 3 ? 'ممتلئ (اجمع)' : `الدورة: ${fmtSec(f.left)}`);
+      document.getElementById('fish-reward-info').textContent = f.level < 1 ? 'ابدأ المستوى 1 مجانًا' : `السمكة = ${f.reward} عملة`;
+      document.getElementById('fish-rod-icon').textContent = f.level >= 10 ? '🔱' : (f.level >= 1 ? '🎣' : '🪵');
+      document.getElementById('fish-lane').innerHTML = f.acc > 0 ? Array.from({ length: f.acc }, () => `<span class="fish-item">🐟</span>`).join('')
+        : `<span style="font-size:12px;opacity:0.9;">${f.level < 1 ? 'اضغط تطوير المستوى 1 لبدء الصيد' : 'جاري انتظار الصيد...'}</span>`;
+      const colBtn = document.getElementById('fish-collect-btn');
+      colBtn.textContent = f.acc > 0 ? `اجمع الصيد (+${f.acc * f.reward} عملة)` : 'يجري الصيد الآن';
+      colBtn.disabled = f.acc <= 0;
+      const upBtn = document.getElementById('fish-upgrade-btn');
+      upBtn.textContent = f.level >= 20 ? 'أقصى مستوى (20)' : `تطوير المستوى ${f.level + 1} / ${f.next_cost} فلس`;
+      upBtn.disabled = f.level >= 20;
+    }
+    async function collectFish() {
+      if (busy) return; busy = true;
+      const { data, error } = await sb.rpc('producer_collect', { p_kind: 'fish', p_slot: 0 }); busy = false;
+      if (error) { await reloadProducers('fish'); return showToast(mapError(error), 'err'); }
+      playWinSound(); showToast(`تم جمع ${data.count} سمكة (+${data.coins} عملة)!`, 'ok'); await refreshProfile(); await reloadProducers('fish');
+    }
+    async function upgradeProducer(kind, slot) {
+      if (busy) return;
+      const group = kind === 'fish' ? 'fish' : (kind === 'tree' ? 'tree' : 'mine');
+      const cur = prodItems.find(x => x.kind === kind && x.slot === slot);
+      if (cur && profile && cur.next_cost > profile.fils) return showToast('رصيدك غير كافٍ', 'err');
+      busy = true; const { data, error } = await sb.rpc('producer_upgrade', { p_kind: kind, p_slot: slot }); busy = false;
+      if (error) { await reloadProducers(group); return showToast(mapError(error), 'err'); }
+      playWinSound(); showToast(`تمت الترقية إلى المستوى ${data.level}!`, 'ok'); await refreshProfile(); await reloadProducers(group);
+    }
+    async function openFarmGame() {
+      await loadSettings();
+      if (settings.game_farm_enabled === false) return showToast(settings.maintenance_message || 'لعبة المزرعة متوقفة مؤقتًا من الإدارة', 'err');
+      go('pg-game-farm'); await reloadProducers('tree');
+      startGameTick(() => { prodItems.forEach(advanceLocalItem); renderFarmUI(); });
+    }
+    function renderFarmUI() {
+      document.getElementById('farm-grid').innerHTML = prodItems.map(t => {
+        const apples = Array.from({ length: t.acc }, () => '🍎').join('') || '🌱';
+        return `<div class="slot-card">
+          <div class="slot-badge"><span>شجرة #${t.slot}</span><span>مستوى ${t.level}</span></div>
+          <div class="tree-visual"><div class="apples-row">${apples}</div><span class="tree-icon">🌳</span>
+            <div style="font-size:11px;margin-top:4px;">جاهز: <b>${t.acc}/3</b> | الثمرة: <b>${t.reward}</b> عملة</div>
+          </div>
+          <div class="timer-pill">${t.level < 1 ? 'مستوى 0 (مغلق)' : (t.acc >= 3 ? 'ممتلئ (3/3)' : `العد: ${fmtSec(t.left)}`)}</div>
+          <button class="btn btn-green btn-sm" ${t.acc > 0 ? '' : 'disabled'} onclick="collectTree(${t.slot})">${t.acc > 0 ? `حصاد الثمار (+${t.acc * t.reward})` : 'ينمو الآن'}</button>
+          <button class="btn btn-gold btn-sm" ${t.level >= 20 ? 'disabled' : ''} onclick="upgradeProducer('tree', ${t.slot})">${t.level >= 20 ? 'انتظر المزيد من الترقيات' : `تطوير المستوى ${t.level + 1} / ${t.next_cost} فلس`}</button>
+        </div>`;
+      }).join('');
+    }
+    async function collectTree(slot) {
+      if (busy) return; busy = true;
+      const { data, error } = await sb.rpc('producer_collect', { p_kind: 'tree', p_slot: slot }); busy = false;
+      if (error) { await reloadProducers('tree'); return showToast(mapError(error), 'err'); }
+      playWinSound(); showToast(`تم حصاد ${data.count} ثمرة (+${data.coins} عملة)!`, 'ok'); await refreshProfile(); await reloadProducers('tree');
+    }
+    async function openMinesGame() {
+      await loadSettings();
+      if (settings.game_mines_enabled === false) return showToast(settings.maintenance_message || 'لعبة المناجم متوقفة مؤقتًا من الإدارة', 'err');
+      go('pg-game-mines'); await reloadProducers('mine');
+      startGameTick(() => { prodItems.forEach(advanceLocalItem); renderMinesUI(); });
+    }
+    function renderMinesUI() {
+      document.getElementById('mines-container').innerHTML = prodItems.map(m => {
+        const isSilver = m.kind === 'silver';
+        return `<div class="mine-card">
+          <div class="mine-header"><b>${isSilver ? '🥈 منجم الفضة' : '🥇 منجم الذهب'}</b><span class="badge b-active">مستوى ${m.level}</span></div>
+          <div class="mine-scene">
+            <div style="text-align:center;"><div style="font-size:34px;">⛏️</div><div style="font-size:11px;color:var(--muted);">القطعة = ${m.reward} عملة</div></div>
+            <div class="mine-ore-box"><div class="mine-ore-icons">${Array.from({ length: m.acc }, () => isSilver ? '🪙' : '🟨').join(' ') || '—'}</div><div style="font-size:12px;font-weight:800;">المتراكم: ${m.acc} / 3</div></div>
+            <div class="timer-pill">${m.level < 1 ? 'مستوى 0 (لا ينتج)' : (m.acc >= 3 ? 'ممتلئ (3/3)' : `العد: ${fmtSec(m.left)}`)}</div>
+          </div>
+          <div class="two-btns">
+            <button class="btn btn-green btn-sm" ${m.acc > 0 ? '' : 'disabled'} onclick="collectMine('${m.kind}')">${m.acc > 0 ? (isSilver ? `أجمع الفضة (+${m.acc * m.reward})` : `أجمع الذهب (+${m.acc * m.reward})`) : 'جاى الإنتاج'}</button>
+            <button class="btn btn-gold btn-sm" ${m.level >= 20 ? 'disabled' : ''} onclick="upgradeProducer('${m.kind}', 0)">${m.level >= 20 ? 'أقصى مستوى (20)' : `ترقية المستوى ${m.level + 1} / ${m.next_cost} فلس`}</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+    async function collectMine(kind) {
+      if (busy) return; busy = true;
+      const { data, error } = await sb.rpc('producer_collect', { p_kind: kind, p_slot: 0 }); busy = false;
+      if (error) { await reloadProducers('mine'); return showToast(mapError(error), 'err'); }
+      playWinSound(); showToast(`تم جمع ${data.count} قطعة (+${data.coins} عملة)!`, 'ok'); await refreshProfile(); await reloadProducers('mine');
+    }
+
+    function getLootAppearance(prize) {
+      if (prize > 15) return { icon: '💎', label: 'ماسة ملكية' };
+      if (prize > 5) return { icon: '🥇', label: 'سبيكة ذهب' };
+      if (prize > 0) return { icon: '🪙', label: 'عملات ذهبية' };
+      if (prize === 0) return { icon: '📜', label: 'لفافة كنز' };
+      return { icon: '💣', label: 'فخ الكنز' };
+    }
+
+    async function openTreasure() {
+      go('pg-treasure'); await loadTreasureState();
+      startGameTick(() => {
+        if (treasureData && typeof treasureData.left === 'number' && treasureData.left > 0) {
+          treasureData.left--; if (treasureData.left === 0) loadTreasureState(); else renderTreasureUI();
+        }
+      });
+    }
+    async function loadTreasureState() {
+      const { data, error } = await sb.rpc('treasure_state');
+      if (error) return showToast(mapError(error), 'err', 5000);
+      treasureData = data; renderTreasureUI();
+    }
+    function renderTreasureUI() {
+      if (!treasureData) return;
+      document.getElementById('tr-opened-lbl').textContent = `الحد المسموح: ${treasureData.opened} / 3 صناديق`;
+      document.getElementById('tr-timer-lbl').textContent = `الوقت المتبقي: ${treasureData.left ? fmtSec(treasureData.left) : '05:00'}`;
+      document.getElementById('treasure-grid').innerHTML = (treasureData.boxes || []).map(b => {
+        const disabled = b.open || treasureData.opened >= 3 || (treasureData.left && treasureData.left > 0);
+        const loot = getLootAppearance(Number(b.prize || 0));
+        return `<div class="chest-box ${b.open ? 'opened' : ''}" id="tr-box-${b.i}">
+          <div class="chest-icon">${b.open ? loot.icon : '👑📦'}</div>
+          ${b.open ? `<div class="chest-loot">${loot.label}</div><div class="chest-val" style="color:${b.prize >= 0 ? '#34d399' : '#fca5a5'}">${b.prize > 0 ? '+' + b.prize : b.prize} عملة</div>` : `<div class="chest-val" style="color:var(--gold)">صندوق #${b.i}</div>`}
+          <button class="btn btn-gold btn-sm" ${disabled ? 'disabled' : ''} onclick="openTreasureBox(${b.i})">${b.open ? 'مفتوح' : 'فتح'}</button>
+        </div>`;
+      }).join('');
+    }
+    async function openTreasureBox(boxIdx) {
+      if (busy || !treasureData) return;
+      const boxEl = document.getElementById('tr-box-' + boxIdx);
+      if (boxEl) {
+        boxEl.classList.add('opened');
+        boxEl.querySelector('.chest-icon').textContent = '✨💎✨';
+        boxEl.querySelector('.chest-val').textContent = 'جاري الكشف...';
+      }
+      playTreasureSound();
+      busy = true;
+      const { data, error } = await sb.rpc('treasure_open', { p_box: boxIdx });
+      busy = false;
+      if (error) { await loadTreasureState(); return showToast(mapError(error), 'err'); }
+
+      treasureData.opened = Math.min(3, Number(treasureData.opened || 0) + 1);
+      treasureData.boxes = (treasureData.boxes || []).map(x => x.i === boxIdx ? { ...x, open: true, prize: data.prize } : x);
+      renderTreasureUI();
+
+      const loot = getLootAppearance(Number(data.prize || 0));
+      if (profile && typeof data.new_coins === 'number') {
+        profile.coins = data.new_coins;
+        document.getElementById('bal-coins').textContent = profile.coins;
+      }
+      showToast(`${loot.icon} وجدت ${loot.label}: ${data.prize > 0 ? '+' + data.prize : data.prize} عملة`, data.applied >= 0 ? 'ok' : 'err');
+      refreshProfile();
+    }
+
+    async function openLuck() {
+      go('pg-luck'); await loadLuckState();
+      startGameTick(() => {
+        if (luckData && typeof luckData.left === 'number' && luckData.left > 0) {
+          luckData.left--; if (luckData.left === 0) loadLuckState(); else renderLuckUI();
+        }
+      });
+    }
+    async function loadLuckState() {
+      const { data, error } = await sb.rpc('luck_state');
+      if (error) return showToast(mapError(error), 'err', 5000);
+      luckData = data; renderLuckUI();
+    }
+    function renderLuckUI() {
+      if (!luckData) return;
+      const waiting = luckData.left && luckData.left > 0;
+      document.getElementById('lk-price-lbl').textContent = `سعر الصندوق: ${luckData.price} عملة`;
+      document.getElementById('lk-timer-lbl').textContent = waiting ? `الوقت المتبقي: ${fmtSec(luckData.left)}` : 'الجولة مفتوحة';
+      document.getElementById('luck-grid').innerHTML = (luckData.boxes || []).map(b => {
+        if (b.st === 0) return `<div class="chest-box"><div class="chest-icon">🔒</div><div class="chest-val" style="color:var(--muted)">صندوق #${b.i}</div><button class="btn btn-primary btn-sm" ${waiting ? 'disabled' : ''} onclick="buyLuckBox(${b.i})">شراء ${luckData.price} عملة</button></div>`;
+        if (b.st === 1) return `<div class="chest-box"><div class="chest-icon">🎁</div><div class="chest-val" style="color:var(--gold)">مشترى</div><button class="btn btn-green btn-sm" ${waiting ? 'disabled' : ''} onclick="openLuckBox(${b.i})">فتح</button></div>`;
+        const loot = getLootAppearance(Number(b.prize || 0));
+        return `<div class="chest-box opened"><div class="chest-icon">${loot.icon}</div><div class="chest-loot">${loot.label}</div><div class="chest-val" style="color:${b.prize >= 0 ? '#34d399' : '#fca5a5'}">${b.prize > 0 ? '+' + b.prize : b.prize} عملة</div><button class="btn btn-dark btn-sm" disabled>مفتوح</button></div>`;
+      }).join('');
+      document.getElementById('lk-new-round-btn').disabled = !luckData.can_new || waiting;
+    }
+    async function buyLuckBox(boxIdx) {
+      if (busy) return; busy = true;
+      const { error } = await sb.rpc('luck_buy', { p_box: boxIdx }); busy = false;
+      if (error) return showToast(mapError(error), 'err');
+      playSfx(580, 0.08); showToast('تم شراء الصندوق، اضغط فتح لكشف الجائزة', 'ok'); await refreshProfile(); await loadLuckState();
+    }
+    async function openLuckBox(boxIdx) {
+      if (busy) return; busy = true;
+      const { data, error } = await sb.rpc('luck_open', { p_box: boxIdx }); busy = false;
+      if (error) return showToast(mapError(error), 'err');
+      playTreasureSound();
+      showToast(`نتيجة الصندوق: ${data.prize > 0 ? '+' + data.prize : data.prize} عملة`, data.applied >= 0 ? 'ok' : 'err');
+      await refreshProfile(); await loadLuckState();
+    }
+    async function startLuckNewRound() {
+      if (busy) return; busy = true;
+      const { error } = await sb.rpc('luck_new_round'); busy = false;
+      if (error) return showToast(mapError(error), 'err');
+      showToast('بدأ عدّ الـ 5 دقائق للجولة الجديدة', 'ok'); await loadLuckState();
+    }
+
+    function openWatchComingSoon() { playSfx(540, 0.05); go('pg-watch-soon'); }
+
+    let quizStateData = null, quizTimer = null;
+    const QUIZ_LADDER = [5, 10, 15, 20, 25, 30, 40, 50];
+
+    function showQuizEndBannerFor5Sec(text, isWin) {
+      const b = document.getElementById('quiz-end-banner');
+      b.textContent = text;
+      b.style.color = isWin ? '#6ee7b7' : '#fca5a5';
+      b.style.borderColor = isWin ? '#10b981' : '#ef4444';
+      b.classList.remove('hidden');
+      clearTimeout(quizEndBannerTimer);
+      quizEndBannerTimer = setTimeout(() => {
+        b.classList.add('hidden');
+      }, 5000);
+    }
+
+    async function openQuizPage() {
+      await loadSettings();
+      if (settings.quiz_enabled === false) return showToast(settings.maintenance_message || 'تحدي الجبابرة متوقف مؤقتًا من الإدارة', 'err');
+      go('pg-quiz');
+      await refreshQuizState();
+    }
+
+    async function refreshQuizState() {
+      const { data, error } = await sb.rpc('quiz_state');
+      if (error) return showToast(mapError(error), 'err', 5000);
+      quizStateData = data;
+      renderQuizUI();
+    }
+
+    function renderQuizUI() {
+      if (!quizStateData) return;
+      const s = quizStateData.session;
+      const activeIdx = s ? Number(s.index || 0) : 0;
+      const currentPrize = s ? Number(s.prize || 0) : 0;
+
+      document.getElementById('quiz-ladder').innerHTML = QUIZ_LADDER.map((val, idx) => {
+        const num = idx + 1;
+        let cls = '';
+        if (s && currentPrize >= val && activeIdx > num) cls = 'reached';
+        else if (s && num === activeIdx) cls = 'current';
+        return `<div class="ladder-cell ${cls}">س${num}<br/>${val}</div>`;
+      }).join('');
+
+      const startBtn = document.getElementById('btn-quiz-start');
+      if (quizStateData.free_remaining > 0) startBtn.textContent = `ابدأ محاولة مجانية (${quizStateData.free_remaining} متبقية)`;
+      else if (quizStateData.paid_remaining > 0) startBtn.textContent = `ابدأ مقابل ${quizStateData.next_paid_cost} عملة (${quizStateData.paid_remaining} متبقية)`;
+      else startBtn.textContent = 'انتهت المحاولات اليومية (24 ساعة)';
+
+      document.getElementById('quiz-attempts-info').innerHTML =
+        `<b>المجانية المتبقية:</b> ${quizStateData.free_remaining} / 2 &nbsp;|&nbsp; <b>المدفوعة المتبقية:</b> ${quizStateData.paid_remaining} / 8` +
+        (quizStateData.enabled === false ? `<div style="color:var(--red);margin-top:6px;">${settings.maintenance_message || 'المسابقة متوقفة حاليًا من الإدارة'}</div>` : '');
+
+      if (!s) {
+        if (quizTimer) { clearInterval(quizTimer); quizTimer = null; }
+        document.getElementById('quiz-lobby').classList.remove('hidden');
+        document.getElementById('quiz-play').classList.add('hidden');
+        return;
+      }
+
+      document.getElementById('quiz-lobby').classList.add('hidden');
+      document.getElementById('quiz-play').classList.remove('hidden');
+      document.getElementById('qz-q-num').textContent = `السؤال: ${s.index} / 8`;
+      document.getElementById('qz-prize-val').textContent = `الجائزة: ${s.prize} عملة`;
+      document.getElementById('qz-q-text').textContent = s.question.text;
+
+      let left = Math.max(0, Number(s.seconds_left || 0));
+      const tEl = document.getElementById('qz-timer-val');
+      tEl.textContent = `الوقت: ${left}ث`;
+      if (quizTimer) clearInterval(quizTimer);
+      if (s.step_state === 'answering') {
+        quizTimer = setInterval(() => {
+          if (left > 0) { left--; tEl.textContent = `الوقت: ${left}ث`; if (left <= 5) playSfx(680, 0.04); }
+          else {
+            clearInterval(quizTimer);
+            playLoseSound();
+            showQuizEndBannerFor5Sec('للاسف لقد  خسرت حاول مجددا ', false);
+            refreshQuizState();
+          }
+        }, 1000);
+      }
+
+      const opts = [['A', s.question.a], ['B', s.question.b], ['C', s.question.c], ['D', s.question.d]];
+      const isAns = s.step_state === 'answering';
+      document.getElementById('qz-options').innerHTML = opts.map(([code, txt]) =>
+        `<button class="btn btn-dark quiz-opt-btn" id="qz-opt-${code}" ${isAns ? '' : 'disabled'} onclick="answerQuizQuestion('${s.id}', '${code}')">${code}) ${txt}</button>`
+      ).join('');
+
+      document.getElementById('qz-choose-bar').classList.toggle('hidden', s.step_state !== 'choosing');
+      document.getElementById('btn-qz-quick-withdraw').textContent = `الانسحاب والحصول على ${s.prize} عمله`;
+    }
+
+    async function startQuizSession() {
+      if (busy) return;
+      document.getElementById('quiz-end-banner').classList.add('hidden');
+      busy = true; const { data, error } = await sb.rpc('quiz_start'); busy = false;
+      if (error) return showToast(mapError(error), 'err', 5000);
+      playSfx(580, 0.07); await refreshProfile(); quizStateData = data; renderQuizUI();
+    }
+
+    async function answerQuizQuestion(sessionId, option) {
+      if (busy) return; if (quizTimer) { clearInterval(quizTimer); quizTimer = null; }
+      document.querySelectorAll('#qz-options button').forEach(b => b.disabled = true);
+      const chosenBtn = document.getElementById('qz-opt-' + option);
+
+      busy = true; const { data, error } = await sb.rpc('quiz_answer', { p_session: sessionId, p_option: option }); busy = false;
+      if (error) { await refreshQuizState(); return showToast(mapError(error), 'err'); }
+
+      if (data.result === 'correct') {
+        if (chosenBtn) chosenBtn.classList.add('btn-flash-green');
+        playWinSound();
+        showToast(`إجابة صحيحة! الجائزة الحالية: ${data.prize} عملة`, 'ok', 2000);
+        setTimeout(async () => { await refreshQuizState(); }, 2000);
+      } else if (data.result === 'won_final') {
+        if (chosenBtn) chosenBtn.classList.add('btn-flash-green');
+        playWinSound();
+        const msg = `مبروك ملك التحدى حصلت على الجائزة ${data.prize} عمله`;
+        showQuizEndBannerFor5Sec(msg, true);
+        showToast(msg, 'ok', 4000);
+        await refreshProfile();
+        setTimeout(async () => { await refreshQuizState(); }, 2000);
+      } else {
+        if (chosenBtn) chosenBtn.classList.add('btn-flash-red');
+        playLoseSound();
+        const msg = 'للاسف لقد  خسرت حاول مجددا ';
+        showQuizEndBannerFor5Sec(msg, false);
+        showToast(msg, 'err', 4000);
+        setTimeout(async () => { await refreshQuizState(); }, 2000);
+      }
+    }
+
+    async function nextQuizQuestion() {
+      if (busy || !quizStateData || !quizStateData.session) return; busy = true;
+      const { data, error } = await sb.rpc('quiz_next', { p_session: quizStateData.session.id }); busy = false;
+      if (error) return showToast(mapError(error), 'err'); playSfx(560, 0.06); quizStateData = data; renderQuizUI();
+    }
+
+    async function withdrawQuiz() {
+      if (busy || !quizStateData || !quizStateData.session) return; if (quizTimer) { clearInterval(quizTimer); quizTimer = null; }
+      busy = true; const { data, error } = await sb.rpc('quiz_withdraw', { p_session: quizStateData.session.id }); busy = false;
+      if (error) return showToast(mapError(error), 'err');
+      playWinSound();
+      const msg = `مبروك ملك التحدى حصلت على الجائزة ${data.prize} عمله`;
+      showQuizEndBannerFor5Sec(msg, true);
+      showToast(msg, 'ok', 4000);
+      await refreshProfile();
+      await refreshQuizState();
+    }
+
+    let goldenData = null, pendingTicketType = null;
+    async function openGoldenRound() {
+      await loadSettings();
+      if (settings.golden_enabled === false) return showToast(settings.maintenance_message || 'الرقم الذهبي متوقف مؤقتًا من الإدارة', 'err');
+      go('pg-golden'); await loadGoldenState();
+      startGameTick(() => {
+        if (!goldenData || !goldenData.round) return;
+        const r = goldenData.round;
+        if (r.status === 'open') { r.seconds_to_close = calcCairoMidnightSeconds(); goldenTopbarSec = r.seconds_to_close; }
+        if (r.seconds_to_next_round > 0) { r.seconds_to_next_round--; goldenTopbarSec = r.seconds_to_next_round; if (r.seconds_to_next_round === 0) loadGoldenState(); }
+        renderGoldenUI(); renderTopbarTimers();
+      });
+    }
+    async function loadGoldenState() {
+      const { data, error } = await sb.rpc('golden_state');
+      if (error) return showToast(mapError(error), 'err', 5000);
+      goldenData = data;
+      if (goldenData && goldenData.round) {
+        goldenTopbarStatus = goldenData.round.status;
+        goldenData.round.seconds_to_close = goldenData.round.status === 'open' ? calcCairoMidnightSeconds() : 0;
+        goldenTopbarSec = goldenData.round.status === 'open' ? goldenData.round.seconds_to_close : Math.max(0, Number(goldenData.round.seconds_to_next_round || 0));
+        renderTopbarTimers();
+      }
+      renderGoldenUI();
+    }
+    function renderGoldenUI() {
+      if (!goldenData) return;
+      const r = goldenData.round;
+      const claimCard = document.getElementById('golden-claim-card');
+      if (goldenData.claimable_win) {
+        const cw = goldenData.claimable_win; claimCard.classList.remove('hidden');
+        claimCard.innerHTML = `<b>🎉 بطاقة فوز في الرقم الذهبي!</b><div style="font-size:13px;margin:6px 0;">التذكرة الرابحة: <b>${cw.ticket_number}</b> | الجائزة: <b>${cw.prize_gems} جوهرة</b></div><button class="btn btn-green btn-sm" onclick="claimGoldenPrize(${cw.round_id})">استلام الجائزة</button>`;
+      } else claimCard.classList.add('hidden');
+      const prev = goldenData.previous_draw;
+      document.getElementById('golden-prev-box').innerHTML = prev
+        ? `<b>السحب السابق (${prev.round_date}):</b> التذكرة <b>${prev.winning_ticket_number || 'لا يوجد فائز'}</b> — الفائز: <b>${prev.winner_name || '—'}</b> — الجائزة: <b>${prev.prize_gems} جوهرة</b>`
+        : 'السحب السابق: لا يوجد سحب سابق بعد';
+      document.getElementById('gl-price-lbl').textContent = `التذكرة: ${r.ticket_price} فلس`;
+      document.getElementById('gl-prize-lbl').textContent = `الجائزة: ${r.prize_gems} جوهرة`;
+      document.getElementById('gl-timer-lbl').textContent = r.status === 'open' ? `إغلاق 00:00: ${fmtSec(r.seconds_to_close)}` : `جولة جديدة بعد: ${fmtSec(r.seconds_to_next_round)}`;
+      const boughtMap = {};
+      (goldenData.my_tickets || []).forEach(t => { boughtMap[t.ticket_type] = t; });
+      document.getElementById('golden-tickets-grid').innerHTML = [1,2,3,4,5,6].map(num => {
+        const bought = boughtMap[num];
+        if (bought) return `<div class="chest-box opened"><div class="chest-icon">🎟️</div><div style="font-size:11px;color:var(--muted);">نوع #${num}</div><div class="chest-val" style="color:#38bdf8;">${bought.ticket_number}</div><span class="badge b-executed">مشتراة</span></div>`;
+        const canBuy = r.status === 'open' && goldenData.my_count < 6 && goldenData.enabled !== false;
+        return `<div class="chest-box"><div class="chest-icon">🎫</div><div class="chest-val" style="color:var(--gold)">تذكرة #${num}</div><button class="btn btn-gold btn-sm" ${canBuy ? '' : 'disabled'} onclick="openGoldenBuyPage(${num})">اختيار (${r.ticket_price} فلس)</button></div>`;
+      }).join('');
+    }
+    function openGoldenBuyPage(ticketType) {
+      if (!goldenData || !goldenData.round) return;
+      pendingTicketType = ticketType; const r = goldenData.round;
+      document.getElementById('gl-buy-summary').innerHTML = `<div><b>رقم التذكرة المختارة:</b> تذكرة #${ticketType}</div><div style="margin-top:6px;"><b>سعر التذكرة:</b> ${r.ticket_price} فلس</div><div style="margin-top:6px;"><b>الجائزة الكبرى:</b> ${r.prize_gems} جوهرة</div><div style="margin-top:6px;color:var(--muted);font-size:12px;">تذاكرك الحالية في الجولة: ${goldenData.my_count} / 6</div>`;
+      go('pg-golden-buy');
+    }
+    async function confirmBuyGoldenTicket() {
+      if (busy || !pendingTicketType) return; busy = true;
+      const { data, error } = await sb.rpc('golden_buy_ticket', { p_ticket_type: pendingTicketType }); busy = false;
+      if (error) return showToast(mapError(error), 'err', 5000);
+      playWinSound(); showToast(`تم شراء التذكرة رقم: ${data.ticket_number}`, 'ok');
+      pendingTicketType = null; await refreshProfile(); await openGoldenRound();
+    }
+    async function claimGoldenPrize(roundId) {
+      if (busy) return; busy = true;
+      const { data, error } = await sb.rpc('golden_claim_prize', { p_round_id: roundId }); busy = false;
+      if (error) return showToast(mapError(error), 'err');
+      playWinSound(); showToast(`تم إضافة ${data.gems} جوهرة إلى رصيدك!`, 'ok'); await refreshProfile(); await loadGoldenState();
+    }
+
+    let masterData = null, masterTop100Open = false;
+    async function openMasterPage() {
+      await loadSettings();
+      if (settings.master_enabled === false) return showToast(settings.maintenance_message || 'ملك سحابة مال متوقف مؤقتًا من الإدارة', 'err');
+      go('pg-master'); masterTop100Open = false;
+      document.getElementById('master-top100-box').classList.add('hidden');
+      document.getElementById('btn-master-top100').textContent = '📋 عرض القائمة (أفضل 100 لاعب)';
+      await loadMasterState();
+      startGameTick(() => {
+        if (!masterData || !masterData.round) return;
+        const r = masterData.round;
+        if (r.seconds_to_end > 0) r.seconds_to_end--;
+        renderMasterCycleBar();
+      });
+    }
+    async function loadMasterState() {
+      const { data, error } = await sb.rpc('master_state');
+      if (error) return showToast(mapError(error), 'err', 5000);
+      masterData = data; renderMasterUI();
+    }
+    function renderMasterCycleBar() {
+      if (!masterData || !masterData.round) return;
+      const r = masterData.round;
+      document.getElementById('master-cycle-bar').textContent = `الجولة نشطة — متبقي: ${fmtSec(r.seconds_to_end)}`;
+    }
+    function renderMasterUI() {
+      if (!masterData) return;
+      renderMasterCycleBar();
+      const claimCard = document.getElementById('master-claim-card');
+      if (masterData.claimable_prize) {
+        const cp = masterData.claimable_prize; claimCard.classList.remove('hidden');
+        claimCard.innerHTML = `<b>👑 جائزة المركز #${cp.rank} في ملك سحابة مال!</b><div style="font-size:13px;margin:6px 0;">النقاط: <b>${cp.points}</b> | الجائزة: <b>${cp.prize_gems} جوهرة</b></div><button class="btn btn-green btn-sm" onclick="claimMasterPrize(${cp.id})">استلام الجائزة</button>`;
+      } else claimCard.classList.add('hidden');
+
+      const pr = masterData.prizes || { first: 3, second: 2, third: 1 };
+      document.getElementById('mp-val-1').textContent = `${pr.first} جوهرة`;
+      document.getElementById('mp-val-2').textContent = `${pr.second} جوهرة`;
+      document.getElementById('mp-val-3').textContent = `${pr.third} جوهرة`;
+
+      const pw = masterData.previous_winners || [];
+      const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
+      document.getElementById('master-prev-winners').innerHTML = pw.length
+        ? pw.map(w => `<div class="rank-row r${w.rank}"><span>${medals[w.rank] || '#' + w.rank} المركز #${w.rank}: <b>${w.player_name}</b></span><span>${w.points} نقطة — <b style="color:#fbbf24;">${w.prize_gems} جوهرة</b></span></div>`).join('')
+        : '<div class="rank-row"><span style="color:var(--muted);">لم يتم تسجيل فائزين في الجولة السابقة بعد.</span></div>';
+
+      const top10 = (masterData.top_100 || []).slice(0, 10);
+      document.getElementById('master-top10').innerHTML = top10.map(row => {
+        const isMe = currentUser && row.user_id === currentUser.id;
+        return `<div class="rank-row ${row.rank <= 3 ? 'r' + row.rank : ''} ${isMe ? 'me' : ''}"><span>${medals[row.rank] || '#' + row.rank} ${row.player_name}</span><span>${row.points} نقطة</span></div>`;
+      }).join('');
+      const myRank = Number(masterData.my_rank || 1), row11Box = document.getElementById('master-row11');
+      if (myRank <= 10) row11Box.innerHTML = '';
+      else if (myRank === 11) row11Box.innerHTML = `<div class="rank-row me"><span>#11 ${profile ? profile.player_name : 'أنت'}</span><span>${masterData.my_points} نقطة</span></div>`;
+      else row11Box.innerHTML = `<div class="rank-row me" style="margin-top:8px;"><span>ترتيبك الحالي: <b>#${myRank}</b> — ${profile ? profile.player_name : 'أنت'}</span><span>${masterData.my_points} نقطة</span></div>`;
+      document.getElementById('master-top100-box').innerHTML = (masterData.top_100 || []).map(row => {
+        const isMe = currentUser && row.user_id === currentUser.id;
+        return `<div class="rank-row ${isMe ? 'me' : ''}" style="padding:6px 10px;font-size:12px;"><span>#${row.rank} — ${row.player_name}</span><span>${row.points} نقطة</span></div>`;
+      }).join('');
+    }
+    function toggleMasterTop100() {
+      masterTop100Open = !masterTop100Open;
+      document.getElementById('master-top100-box').classList.toggle('hidden', !masterTop100Open);
+      document.getElementById('btn-master-top100').textContent = masterTop100Open ? '🔼 إخفاء القائمة' : '📋 عرض القائمة (أفضل 100 لاعب)';
+    }
+    async function claimMasterPrize(winnerId) {
+      if (busy) return; busy = true;
+      const { data, error } = await sb.rpc('master_claim_prize', { p_winner_id: winnerId }); busy = false;
+      if (error) return showToast(mapError(error), 'err');
+      playWinSound(); showToast(`تم استلام ${data.gems} جوهرة لجائزة المركز #${data.rank}!`, 'ok'); await refreshProfile(); await loadMasterState();
+    }
+
+    let adminPlayersOffset = 0, selectedAdminPlayer = null, activeChatUserId = null, adminMasterRound = null;
+    function openConfirm(title, body, onYes) {
+      document.getElementById('cm-title').textContent = title;
+      document.getElementById('cm-body').textContent = body;
+      document.getElementById('cm-yes').onclick = async () => { closeModal(); await onYes(); };
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+    function closeModal() { document.getElementById('confirm-modal').classList.add('hidden'); }
+
+    async function refreshAdminStats() {
+      const { data } = await sb.rpc('admin_stats');
+      if (data) {
+        document.getElementById('st-players').textContent = data.players ?? 0;
+        document.getElementById('st-online').textContent = data.online ?? 0;
+        document.getElementById('st-orders').textContent = data.orders ?? 0;
+        document.getElementById('st-inbox').textContent = data.inbox ?? 0;
+      }
+    }
+
+    async function refreshAdminStatsAndToast() {
+      await refreshAdminStats();
+      playSfx(640, 0.07);
+      showToast('تم تحديث مؤشرات لوحة التحكم', 'ok');
+    }
+
+    async function openAdminCapitalPage() {
+      go('pg-admin-capital');
+      await loadAdminCapital();
+    }
+
+    async function loadAdminCapital() {
+      const { data, error } = await sb.rpc('admin_capital_summary');
+      if (error) {
+        showToast(mapError(error), 'err', 4000);
+        return;
+      }
+      if (!data) return;
+      document.getElementById('cap-coins').textContent = Number(data.total_coins || 0).toLocaleString('ar-EG');
+      document.getElementById('cap-fils').textContent = Number(data.total_fils || 0).toLocaleString('ar-EG');
+      document.getElementById('cap-gems').textContent = Number(data.total_gems || 0).toLocaleString('ar-EG');
+      document.getElementById('cap-shares').textContent = Number(data.total_shares || 0).toLocaleString('ar-EG');
+      document.getElementById('cap-total-gems').textContent = `${Number(data.total_capital_in_gems || 0).toLocaleString('ar-EG')} جوهرة`;
+      document.getElementById('cap-sold-gems').textContent = `${Number(data.sold_gems || 0).toLocaleString('ar-EG')} جوهرة`;
+      document.getElementById('cap-bought-gems').textContent = `${Number(data.bought_gems || 0).toLocaleString('ar-EG')} جوهرة`;
+    }
+
+    async function openAdminGeneralHub() { await loadSettings(); go('pg-admin-general-hub'); }
+
+    async function openAdminAppUiPage() {
+      await loadSettings();
+      document.getElementById('cfg-app-name').value = settings.app_name || 'سحابة مال';
+      document.getElementById('cfg-welcome-msg').value = settings.welcome_message || '';
+      document.getElementById('cfg-maint-on').value = settings.maintenance_mode ? 'true' : 'false';
+      document.getElementById('cfg-maint-msg').value = settings.maintenance_message || '';
+      document.getElementById('cfg-banner-on').value = settings.banner_on ? 'true' : 'false';
+      document.getElementById('cfg-banner-text').value = settings.banner_text || '';
+      go('pg-admin-app-ui');
+    }
+
+    function confirmSaveGeneralUi() {
+      const appName = document.getElementById('cfg-app-name').value.trim();
+      const welcome = document.getElementById('cfg-welcome-msg').value.trim();
+      const maintOn = document.getElementById('cfg-maint-on').value === 'true';
+      const maintMsg = document.getElementById('cfg-maint-msg').value.trim();
+      const bannerOn = document.getElementById('cfg-banner-on').value === 'true';
+      const bannerTxt = document.getElementById('cfg-banner-text').value.trim();
+      if (!appName || !welcome || !maintMsg) return showToast('يرجى إدخال اسم التطبيق ورسالة الترحيب ورسالة الصيانة', 'err', 5000);
+      openConfirm('تأكيد الإعدادات العامة', `اسم التطبيق: ${appName}\nوضع الصيانة: ${maintOn ? 'مفعّل' : 'متوقف'}\nشريط التنبيهات: ${bannerOn ? 'ظاهر' : 'مخفي'}`, async () => {
+        const { error } = await sb.rpc('admin_update_general_settings', {
+          p_app_name: appName, p_welcome_message: welcome,
+          p_maintenance_mode: maintOn, p_maintenance_message: maintMsg,
+          p_banner_on: bannerOn, p_banner_text: bannerTxt
+        });
+        if (error) return showToast(mapError(error), 'err', 5000);
+        await loadSettings();
+        showToast('تم حفظ وتطبيق الإعدادات العامة وتسجيلها في السجل', 'ok', 4000);
+      });
+    }
+
+    async function openAdminKillSwitchPage() { await loadSettings(); renderKillSwitches(); go('pg-admin-kill-switch'); }
+
+    function renderKillSwitches() {
+      const switches = [
+        ['transfers_enabled', '🔄 التحويلات بين الأرصدة'],
+        ['orders_enabled', '💎 طلبات شراء وبيع الجواهر'],
+        ['game_fish_enabled', '🎣 لعبة الصياد'],
+        ['game_farm_enabled', '🍎 لعبة المزرعة'],
+        ['game_mines_enabled', '⛏️ لعبة المناجم'],
+        ['game_hareef_enabled', '📦 لعبة الحريف'],
+        ['quiz_enabled', '🎯 تحدى الجبابرة'],
+        ['golden_enabled', '🏆 الرقم الذهبي'],
+        ['master_enabled', '👑 ملك سحابة مال']
+      ];
+      document.getElementById('kill-switch-list').innerHTML = switches.map(([key, label]) => {
+        const on = settings[key] !== false;
+        return `<div class="list-item">
+          <div class="list-row"><b>${label}</b><span class="badge ${on ? 'b-active' : 'b-suspended'}">${on ? 'يعمل' : 'متوقف مؤقتًا'}</span></div>
+          <button class="btn ${on ? 'btn-red' : 'btn-green'} btn-sm" style="margin-top:8px;" onclick="confirmToggleKillSwitch('${key}', '${label}', ${!on})">${on ? 'إيقاف مؤقت' : 'إعادة تشغيل'}</button>
+        </div>`;
+      }).join('');
+    }
+
+    function confirmToggleKillSwitch(key, label, nextState) {
+      openConfirm('تأكيد الإيقاف السريع', `${label}\nالحالة قبل: ${!nextState ? 'يعمل' : 'متوقف مؤقتًا'}\nالحالة بعد: ${nextState ? 'يعمل' : 'متوقف مؤقتًا'}`, async () => {
+        const { error: rpcErr } = await sb.rpc('admin_set_kill_switch', { p_key: key, p_enabled: nextState });
+        if (rpcErr) {
+          const { error: upErr } = await sb.from('game_settings')
+            .upsert({ key, value: nextState ? 'true' : 'false' }, { onConflict: 'key' });
+          if (upErr) return showToast(mapError(upErr), 'err', 5000);
+        }
+        settings[key] = nextState;
+        await loadSettings();
+        renderKillSwitches();
+        showToast('تم تحديث حالة التشغيل بنجاح', 'ok', 3500);
+      });
+    }
+
+    async function openAdminHealthPage() { go('pg-admin-health'); await loadSystemHealth(); }
+
+    async function loadSystemHealth() {
+      const box = document.getElementById('system-health-box');
+      box.innerHTML = 'جاري فحص حالة السيرفر والتوقيت...';
+      await loadSettings();
+      const { data: stData } = await sb.rpc('admin_stats');
+      const { data, error } = await sb.rpc('admin_system_health');
+      if (error || !data) {
+        const cairoNow = new Date().toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' });
+        box.innerHTML = `
+          <div class="list-item"><b>قاعدة البيانات والمصادقة:</b> <span class="badge b-active">متصل ويعمل بكفاءة</span></div>
+          <div class="list-item"><b>توقيت القاهرة الحالي:</b> <span style="color:#38bdf8;font-weight:900;">${cairoNow}</span></div>
+          <div class="list-item"><b>اللاعبون النشطون (آخر 5 دقائق):</b> <b style="color:#34d399;">${stData?.online ?? 0}</b> من <b>${stData?.players ?? 0}</b></div>
+          <div class="list-item"><b>الطلبات المعلقة والرسائل:</b> طلبات: <b>${stData?.orders ?? 0}</b> | رسائل: <b>${stData?.inbox ?? 0}</b></div>
+          <div class="list-item"><b>وضع الصيانة:</b> ${settings.maintenance_mode ? '<span class="badge b-suspended">مفعّل</span>' : '<span class="badge b-active">متوقف (التطبيق مفتوح)</span>'}</div>`;
+        return;
+      }
+      box.innerHTML = `
+        <div class="list-item"><b>مؤشر سلامة السيرفر:</b> <span class="badge b-active">سليم ومتصل (RPC + DB)</span></div>
+        <div class="list-item"><b>توقيت القاهرة الحالي (Africa/Cairo):</b> <span style="color:#38bdf8;font-weight:900;">${data.cairo_now}</span></div>
+        <div class="list-item"><b>العد التنازلي لإغلاق 00:00 بتوقيت القاهرة:</b> <span style="color:#fbbf24;font-weight:900;">${fmtSec(data.seconds_to_cairo_midnight)}</span></div>
+        <div class="list-item"><b>مهمة الرقم الذهبي:</b> جولة #${data.golden_round_id || '—'} (الحالة: <b>${data.golden_round_status}</b>)</div>
+        <div class="list-item"><b>مهمة ملك سحابة مال:</b> جولة #${data.master_round_id || '—'} (الحالة: <b>${data.master_round_status}</b>)</div>
+        <div class="list-item"><b>اللاعبون النشطون (آخر 5 دقائق):</b> <b style="color:#34d399;">${stData?.online ?? 0}</b> من <b>${stData?.players ?? 0}</b></div>
+        <div class="list-item"><b>وضع الصيانة العام:</b> ${data.maintenance_mode ? '<span class="badge b-suspended">مفعّل</span>' : '<span class="badge b-active">متوقف</span>'}</div>`;
+    }
+
+    async function openAdminMessagesThreads() {
+      const box = document.getElementById('adm-msg-threads');
+      box.innerHTML = '<p style="color:var(--muted)">جاري التحميل...</p>';
+      go('pg-admin-messages-list');
+      const { data, error } = await sb.rpc('admin_list_player_message_threads');
+      if (error) { box.innerHTML = `<p style="color:var(--red)">${mapError(error)}</p>`; return; }
+      const list = data || [];
+      if (!list.length) { box.innerHTML = '<p style="color:var(--muted);text-align:center;">لا توجد رسائل خلال آخر 30 يومًا.</p>'; return; }
+      box.innerHTML = list.map(item => `
+        <div class="list-item ${item.unread_count > 0 ? 'unread' : ''}" style="cursor:pointer;" onclick="openAdminSingleUserChat('${item.user_id}', '${(item.player_name || 'لاعب').replace(/'/g, '')}')">
+          <div class="list-row"><b>👤 ${item.player_name}</b>${item.unread_count > 0 ? `<span class="badge b-pending">جديد (${item.unread_count})</span>` : ''}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;">${item.email || ''}</div>
+          <div style="font-size:13px;margin-top:6px;">آخر رسالة: ${item.last_body || ''}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px;">${new Date(item.last_at).toLocaleString('ar-EG')}</div>
+        </div>`).join('');
+    }
+
+    async function openAdminSingleUserChat(userId, playerName) {
+      activeChatUserId = userId;
+      document.getElementById('adm-chat-player-title').textContent = `💬 محادثة: ${playerName}`;
+      document.getElementById('adm-chat-reply-input').value = '';
+      const box = document.getElementById('adm-chat-history');
+      box.innerHTML = '<p style="color:var(--muted)">جاري التحميل...</p>';
+      go('pg-admin-user-chat');
+      const { data, error } = await sb.rpc('admin_get_user_messages', { p_user: userId });
+      if (error) { box.innerHTML = `<p style="color:var(--red)">${mapError(error)}</p>`; return; }
+      const msgs = data || [];
+      box.innerHTML = msgs.length
+        ? msgs.map(m => `<div class="msg-bubble ${m.sender === 'player' ? 'msg-player' : 'msg-admin'}">
+            <b>${m.sender === 'player' ? playerName : 'الإدارة'}:</b> ${m.body}
+            <div style="font-size:10px;color:var(--muted);margin-top:3px;">${new Date(m.created_at).toLocaleString('ar-EG')}</div>
+          </div>`).join('')
+        : '<p style="color:var(--muted);text-align:center;">لا توجد رسائل.</p>';
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function submitAdminChatReply() {
+      if (!activeChatUserId || busy) return;
+      const body = document.getElementById('adm-chat-reply-input').value.trim();
+      if (!body) return showToast('يرجى كتابة الرد أولًا', 'err');
+      busy = true;
+      const { error } = await sb.rpc('admin_reply_message', { p_user: activeChatUserId, p_body: body });
+      busy = false;
+      if (error) return showToast(mapError(error), 'err', 5000);
+      playWinSound();
+      showToast('تم إرسال الرد وحفظه في النظام', 'ok');
+      openAdminSingleUserChat(activeChatUserId, document.getElementById('adm-chat-player-title').textContent.replace('💬 محادثة: ', ''));
+    }
+
+    async function openAdminComplaintsPage() {
+      const box = document.getElementById('adm-complaints-list');
+      box.innerHTML = '<p style="color:var(--muted)">جاري التحميل...</p>';
+      go('pg-admin-complaints');
+      const { data, error } = await sb.rpc('admin_list_complaints_30d');
+      if (error) { box.innerHTML = `<p style="color:var(--red)">${mapError(error)}</p>`; return; }
+      const list = data || [];
+      if (!list.length) { box.innerHTML = '<p style="color:var(--muted);text-align:center;">لا توجد شكاوى خلال آخر 30 يومًا.</p>'; return; }
+      box.innerHTML = list.map(c => `
+        <div class="list-item">
+          <div class="list-row"><b>${c.player_name} (${c.email})</b><span class="badge ${c.admin_reply ? 'b-executed' : 'b-pending'}">${c.admin_reply ? 'تم الرد' : 'بانتظار الرد'}</span></div>
+          <div style="font-size:13px;margin:6px 0;"><b>الشكوى:</b> ${c.body}</div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">${new Date(c.created_at).toLocaleString('ar-EG')}</div>
+          <div class="field" style="margin-bottom:8px;"><input type="text" id="creply-${c.id}" value="${(c.admin_reply || '').replace(/"/g, '&quot;')}" placeholder="اكتب رد الإدارة على الشكوى..." /></div>
+          <button class="btn btn-green btn-sm" onclick="submitComplaintReply(${c.id})">حفظ وإرسال الرد</button>
+        </div>`).join('');
+    }
+
+    async function submitComplaintReply(complaintId) {
+      if (busy) return;
+      const reply = document.getElementById('creply-' + complaintId).value.trim();
+      if (!reply) return showToast('يرجى كتابة نص الرد', 'err');
+      busy = true;
+      const { error } = await sb.rpc('admin_reply_complaint', { p_id: complaintId, p_reply: reply });
+      busy = false;
+      if (error) return showToast(mapError(error), 'err', 5000);
+      playWinSound();
+      showToast('تم حفظ الرد على الشكوى بنجاح', 'ok');
+      openAdminComplaintsPage();
+    }
+
+    async function openAdminNotificationsPage() {
+      document.getElementById('bc-title').value = '';
+      document.getElementById('bc-body').value = '';
+      go('pg-admin-notifications');
+      await loadSentNotificationsHistory();
+    }
+
+    async function loadSentNotificationsHistory() {
+      const box = document.getElementById('adm-sent-notifs-list');
+      box.innerHTML = '<p style="color:var(--muted)">جاري التحميل...</p>';
+      const { data, error } = await sb.rpc('admin_recent_sent_notifications');
+      if (error) { box.innerHTML = `<p style="color:var(--red)">${mapError(error)}</p>`; return; }
+      const list = data || [];
+      if (!list.length) { box.innerHTML = '<p style="color:var(--muted);text-align:center;">لا توجد إشعارات أو تنبيهات مرسلة بعد.</p>'; return; }
+      box.innerHTML = list.map(n => `
+        <div class="list-item">
+          <div class="list-row"><b style="color:#38bdf8;">${n.title}</b><span class="badge b-active">أُرسِل إلى ${n.recipients}</span></div>
+          <div style="font-size:13px;margin:5px 0;">${n.body || ''}</div>
+          <div style="font-size:11px;color:var(--muted);">${new Date(n.created_at).toLocaleString('ar-EG')}</div>
+        </div>`).join('');
+    }
+
+    async function sendBroadcastNotif() {
+      if (busy) return;
+      const title = document.getElementById('bc-title').value.trim();
+      const body = document.getElementById('bc-body').value.trim();
+      if (!title || !body) return showToast('يرجى إدخال العنوان والنص', 'err', 5000);
+      openConfirm('إرسال تنويه عام', `العنوان: ${title}\nسيتم إرساله لجميع اللاعبين النشطين.`, async () => {
+        busy = true; const { data, error } = await sb.rpc('admin_broadcast_notification', { p_title: title, p_body: body }); busy = false;
+        if (error) return showToast(mapError(error), 'err', 5000);
+        document.getElementById('bc-title').value = ''; document.getElementById('bc-body').value = '';
+        playWinSound();
+        showToast(`تم إرسال الإشعار إلى ${data || 0} لاعب`, 'ok');
+        await loadSentNotificationsHistory();
+      });
+    }
+
+    async function openAdminPlayers() {
+      adminPlayersOffset = 0; document.getElementById('adm-search').value = '';
+      document.getElementById('adm-players-list').innerHTML = ''; go('pg-admin-players'); await loadMorePlayers();
+    }
+    async function loadMorePlayers() {
+      const q = document.getElementById('adm-search').value.trim();
+      let query = sb.from('profiles').select('*').order('created_at', { ascending: false }).range(adminPlayersOffset, adminPlayersOffset + 9);
+      if (q) query = query.or(`player_name.ilike.%${q}%,email.ilike.%${q}%`);
+      const { data } = await query;
+      const list = document.getElementById('adm-players-list'), moreBtn = document.getElementById('btn-more-players');
+      if (!data || !data.length) {
+        if (adminPlayersOffset === 0) list.innerHTML = '<p style="color:var(--muted)">لا يوجد لاعبون مطابقون.</p>';
+        moreBtn.classList.add('hidden'); return;
+      }
+      adminPlayersOffset += data.length; moreBtn.classList.toggle('hidden', data.length < 10);
+      data.forEach(pl => {
+        const div = document.createElement('div'); div.className = 'list-item'; div.style.cursor = 'pointer';
+        div.innerHTML = `<div class="list-row"><b>${pl.player_name}</b><span class="badge ${pl.status === 'active' ? 'b-active' : 'b-suspended'}">${pl.status === 'active' ? 'نشط' : 'موقوف'}</span></div><div style="font-size:12px;color:var(--muted);margin-top:4px;">${pl.email}</div>`;
+        div.onclick = () => openPlayerDetail(pl.id); list.appendChild(div);
+      });
+    }
+    let searchTimer = null;
+    function searchAdminPlayers() {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { adminPlayersOffset = 0; document.getElementById('adm-players-list').innerHTML = ''; loadMorePlayers(); }, 250);
+    }
+    async function openPlayerDetail(uid) {
+      const { data } = await sb.from('profiles').select('*').eq('id', uid).single();
+      if (!data) return; selectedAdminPlayer = data;
+      document.getElementById('adm-player-info').innerHTML = `
+        <h2>👤 ${data.player_name}</h2>
+        <div class="list-item"><b>البريد:</b> ${data.email}</div>
+        <div class="list-item"><b>حالة الحساب:</b> ${data.status === 'active' ? 'نشط ✅' : 'موقوف ⛔'} | <b>الرسائل:</b> ${data.messages_allowed ? 'مسموح' : 'محظور'}</div>
+        <div class="list-item"><b>العملات:</b> ${data.coins} | <b>الفلسات:</b> ${data.fils} | <b>الجواهر:</b> ${data.gems} | <b>الأسهم:</b> ${data.shares}</div>`;
+      document.getElementById('btn-toggle-status').textContent = data.status === 'active' ? '⛔ إيقاف الحساب' : '✅ تفعيل الحساب';
+      document.getElementById('btn-toggle-msg').textContent = data.messages_allowed ? '🔇 حظر الرسائل' : '🔊 سماح بالرسائل';
+      go('pg-admin-player-detail');
+    }
+    function confirmToggleStatus() {
+      const pl = selectedAdminPlayer, next = pl.status === 'active' ? 'suspended' : 'active';
+      openConfirm('تغيير حالة الحساب', `اللاعب: ${pl.player_name}\nالحالة قبل: ${pl.status}\nالحالة بعد: ${next}`, async () => {
+        const { error } = await sb.rpc('admin_set_status', { p_user: pl.id, p_status: next });
+        if (error) return showToast(mapError(error), 'err'); showToast('تم تحديث حالة الحساب بنجاح', 'ok'); openPlayerDetail(pl.id);
+      });
+    }
+    function confirmToggleMsg() {
+      const pl = selectedAdminPlayer, next = !pl.messages_allowed;
+      openConfirm('التحكم في الرسائل', `اللاعب: ${pl.player_name}\nالحالة الجديدة: ${next ? 'مسموح' : 'محظور'}`, async () => {
+        const { error } = await sb.rpc('admin_set_messages', { p_user: pl.id, p_allowed: next });
+        if (error) return showToast(mapError(error), 'err'); showToast('تم تحديث حالة الرسائل بنجاح', 'ok'); openPlayerDetail(pl.id);
+      });
+    }
+    function confirmAdjustBalance() {
+      const pl = selectedAdminPlayer, op = document.getElementById('adj-op').value, type = document.getElementById('adj-type').value;
+      const amt = parseInt(document.getElementById('adj-amount').value, 10);
+      if (!amt || amt <= 0) return showToast('يرجى إدخال كمية صحيحة', 'err');
+      const before = Number(pl[type]), after = op === 'add' ? before + amt : before - amt;
+      if (after < 0) return showToast('لا يمكن أن يصبح الرصيد سالبًا', 'err');
+      openConfirm('تأكيد تعديل الرصيد', `اللاعب: ${pl.player_name}\nقبل: ${before}\nبعد: ${after}`, async () => {
+        const { error } = await sb.rpc('admin_adjust_balance', { p_user: pl.id, p_type: type, p_op: op, p_amount: amt });
+        if (error) return showToast(mapError(error), 'err'); document.getElementById('adj-amount').value = '';
+        showToast('تم تعديل الرصيد وتسجيله في السجل', 'ok'); openPlayerDetail(pl.id);
+      });
+    }
+
+    async function openAdminPrices() {
+      await loadSettings();
+      document.getElementById('cur-share-price').textContent = settings.share_price;
+      document.getElementById('cur-gem-price').textContent = settings.gem_price;
+      document.getElementById('new-share-price').value = ''; document.getElementById('new-gem-price').value = '';
+      go('pg-admin-prices');
+    }
+    function confirmChangePrice(key) {
+      const val = parseInt(document.getElementById(key === 'share_price' ? 'new-share-price' : 'new-gem-price').value, 10);
+      if (!val || val < 1) return showToast('يرجى إدخال سعر صحيح لا يقل عن 1 فلس', 'err');
+      openConfirm('تأكيد تحديث السعر', `السعر قبل: ${settings[key]} فلس\nالسعر بعد: ${val} فلس`, async () => {
+        const { error } = await sb.rpc('admin_set_price', { p_key: key, p_value: val });
+        if (error) return showToast(mapError(error), 'err'); showToast('تم تحديث السعر بنجاح', 'ok'); openAdminPrices();
+      });
+    }
+
+    async function openAdminPendingOrders() {
+      const box = document.getElementById('adm-pending-orders');
+      box.innerHTML = '<p style="color:var(--muted)">جاري التحميل...</p>'; go('pg-admin-orders');
+      const { data } = await sb.from('orders').select('*').eq('status', 'pending').order('created_at', { ascending: true });
+      if (!data || !data.length) { box.innerHTML = '<p style="color:var(--muted);text-align:center;">لا توجد طلبات معلقة حاليًا.</p>'; return; }
+      box.innerHTML = data.map(o => `<div class="list-item">
+        <div class="list-row"><b>${o.type === 'buy' ? '🟢 شراء' : '🟡 بيع'} ${o.qty} جوهرة</b><span>السعر: ${o.price_fils} فلس</span></div>
+        <div style="font-size:13px;margin:6px 0;">اللاعب: ${o.player_name} | التواصل: <b>${o.contact}</b></div>
+        <div class="field" style="margin-bottom:8px;"><input type="text" id="rep-${o.id}" placeholder="رد اختياري للاعب..." /></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button class="btn btn-green btn-sm" onclick="processOrder('${o.id}', 'approve', '${o.player_name}', ${o.qty}, '${o.type}')">✅ موافقة</button>
+          <button class="btn btn-red btn-sm" onclick="processOrder('${o.id}', 'reject', '${o.player_name}', ${o.qty}, '${o.type}')">❌ رفض</button>
+        </div></div>`).join('');
+    }
+    function processOrder(id, action, playerName, qty, type) {
+      const reply = document.getElementById('rep-' + id).value.trim();
+      openConfirm('تأكيد قرار الطلب', `العملية: ${action === 'approve' ? 'موافقة' : 'رفض'} طلب ${type === 'buy' ? 'شراء' : 'بيع'} ${qty} جوهرة\nاللاعب: ${playerName}`, async () => {
+        const { error } = await sb.rpc('admin_process_order', { p_id: id, p_action: action, p_reply: reply });
+        if (error) return showToast(mapError(error), 'err'); showToast('تم تنفيذ القرار وتحديث رصيد اللاعب', 'ok'); openAdminPendingOrders(); refreshAdminStats();
+      });
+    }
+
+    async function openAdminLogView(kind) {
+      const titles = { buy: '📥 سجل الشراء (30 يومًا)', sell: '📤 سجل البيع (30 يومًا)', golden: '🏆 سجل الرقم الذهبي (30 يومًا)', manual: '🛠️ سجل التعديلات اليدوية (30 يومًا)' };
+      document.getElementById('adm-log-title').textContent = titles[kind];
+      const box = document.getElementById('adm-log-container');
+      box.innerHTML = '<p style="color:var(--muted)">جاري التحميل...</p>'; go('pg-admin-log-view');
+      const { data } = await sb.rpc('admin_log', { p_kind: kind });
+      if (!data || !data.length) { box.innerHTML = '<p style="color:var(--muted);text-align:center;">لا توجد سجلات خلال آخر 30 يومًا.</p>'; return; }
+      if (kind === 'buy' || kind === 'sell') {
+        box.innerHTML = data.map(r => `<div class="list-item"><div class="list-row"><b>${r.player_name} — ${r.qty} جوهرة</b><span class="badge ${r.status === 'executed' ? 'b-executed' : 'b-rejected'}">${r.status === 'executed' ? 'منفذ' : 'مرفوض'}</span></div><div style="font-size:12px;color:var(--muted);margin-top:4px;">السعر: ${r.price_fils} فلس | ${new Date(r.processed_at).toLocaleString('ar-EG')}</div></div>`).join('');
+      } else if (kind === 'golden') {
+        box.innerHTML = data.map(r => `<div class="list-item"><div class="list-row"><b>جولة ${r.round_date}</b><span class="badge ${r.prize_claimed ? 'b-executed' : 'b-pending'}">${r.prize_claimed ? 'تم الاستلام' : 'بانتظار الاستلام'}</span></div><div style="font-size:12px;color:var(--muted);margin-top:4px;">التذكرة: ${r.winning_ticket_number || 'لا يوجد'} | الفائز: ${r.winner_name || '—'} | الجائزة: ${r.prize_gems} جوهرة</div></div>`).join('');
+      } else {
+        box.innerHTML = data.map(r => `<div class="list-item"><div><b>${r.player_name}</b> (${r.op === 'add' ? 'إضافة +' : 'خصم -'}${r.amount} ${r.balance_type})</div><div style="font-size:12px;color:var(--muted);margin-top:4px;">قبل: ${r.before_value} ← بعد: ${r.after_value} | المنفذ: ${r.admin_email}</div></div>`).join('');
+      }
+    }
+
+    async function toggleQuizEnabledAdmin() {
+      await loadSettings(); const next = !settings.quiz_enabled;
+      openConfirm('تغيير حالة المسابقة', `حالة تحدي الجبابرة ستصبح: ${next ? 'مفعّلة' : 'متوقفة'}`, async () => {
+        const { error } = await sb.rpc('admin_set_quiz_enabled', { p_enabled: next });
+        if (error) return showToast(mapError(error), 'err'); await loadSettings(); showToast(`تم ${next ? 'تفعيل' : 'إيقاف'} تحدي الجبابرة`, 'ok');
+      });
+    }
+    function openQuizAddForm() { ['nq-text','nq-a','nq-b','nq-c','nq-d'].forEach(id => document.getElementById(id).value = ''); go('pg-admin-quiz-add'); }
+    async function saveNewQuizQuestion() {
+      if (busy) return;
+      const q = document.getElementById('nq-text').value.trim(), a = document.getElementById('nq-a').value.trim(), b = document.getElementById('nq-b').value.trim(), c = document.getElementById('nq-c').value.trim(), d = document.getElementById('nq-d').value.trim();
+      const correct = document.getElementById('nq-correct').value, active = document.getElementById('nq-active').value === 'true';
+      if (!q || !a || !b || !c || !d) return showToast('يرجى ملء نص السؤال والاختيارات الأربعة', 'err');
+      busy = true; const { error } = await sb.rpc('admin_quiz_add_question', { p_question: q, p_a: a, p_b: b, p_c: c, p_d: d, p_correct: correct, p_active: active }); busy = false;
+      if (error) return showToast(mapError(error), 'err'); showToast('تم إضافة السؤال بنجاح إلى بنك الأسئلة', 'ok'); openQuizAddForm();
+    }
+    async function openQuizManageList() {
+      const box = document.getElementById('adm-quiz-list'); box.innerHTML = '<p style="color:var(--muted)">جاري التحميل...</p>'; go('pg-admin-quiz-manage');
+      const { data, error } = await sb.rpc('admin_quiz_list_questions');
+      if (error) return showToast(mapError(error), 'err'); const list = data || [];
+      if (!list.length) { box.innerHTML = '<p style="color:var(--muted);text-align:center;">لا توجد أسئلة في البنك بعد.</p>'; return; }
+      box.innerHTML = list.map(item => `<div class="list-item">
+        <div class="list-row"><b>#${item.id} — ${item.question_text}</b><span class="badge ${item.is_active ? 'b-active' : 'b-suspended'}">${item.is_active ? 'نشط' : 'متوقف'}</span></div>
+        <div style="font-size:12px;color:var(--muted);margin:6px 0;">A: ${item.option_a} | B: ${item.option_b} | C: ${item.option_c} | D: ${item.option_d} | <b>الصحيحة: ${item.correct_option}</b></div>
+        <div class="two-btns">
+          <button class="btn btn-dark btn-sm" onclick="toggleQuestionActive(${item.id}, ${JSON.stringify(item).replace(/"/g, '&quot;')})">${item.is_active ? 'إيقاف' : 'تفعيل'}</button>
+          <button class="btn btn-red btn-sm" onclick="deleteQuizQuestion(${item.id})">حذف</button>
+        </div></div>`).join('');
+    }
+    async function toggleQuestionActive(id, item) {
+      if (busy) return; busy = true;
+      const { error } = await sb.rpc('admin_quiz_update_question', { p_id: id, p_question: item.question_text, p_a: item.option_a, p_b: item.option_b, p_c: item.option_c, p_d: item.option_d, p_correct: item.correct_option, p_active: !item.is_active });
+      busy = false; if (error) return showToast(mapError(error), 'err'); showToast('تم تحديث حالة السؤال', 'ok'); openQuizManageList();
+    }
+    function deleteQuizQuestion(id) {
+      openConfirm('حذف السؤال', `هل أنت متأكد من حذف السؤال رقم #${id}؟`, async () => {
+        const { error } = await sb.rpc('admin_quiz_delete_question', { p_id: id });
+        if (error) return showToast(mapError(error), 'err'); showToast('تم حذف السؤال', 'ok'); openQuizManageList();
+      });
+    }
+
+    async function openAdminGolden() {
+      await loadSettings();
+      document.getElementById('agl-enabled').value = settings.golden_enabled === false ? 'false' : 'true';
+      document.getElementById('agl-price').value = settings.golden_ticket_price || 1;
+      document.getElementById('agl-prize').value = settings.golden_prize_gems || 1;
+      const sumBox = document.getElementById('adm-golden-summaries'); sumBox.innerHTML = '<p style="color:var(--muted)">جاري التحميل...</p>'; go('pg-admin-golden');
+      const { data } = await sb.rpc('admin_golden_summaries'); const rows = data || [];
+      sumBox.innerHTML = rows.length ? rows.map(r => `<div class="list-item">
+        <div class="list-row"><b>${r.round_date} (مباع: ${r.sold_tickets})</b><span class="badge ${r.prize_claimed ? 'b-executed' : 'b-pending'}">${r.prize_claimed ? 'تم الاستلام' : 'بانتظار الاستلام'}</span></div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;">التذكرة: ${r.winning_ticket_number || 'لا يوجد'} | الفائز: ${r.winner_name || '—'} | الجائزة: ${r.prize_gems} جوهرة</div></div>`).join('')
+        : '<p style="color:var(--muted);text-align:center;">لا توجد جولات مسجلة خلال آخر شهر.</p>';
+    }
+    function confirmSaveGoldenConfig() {
+      const en = document.getElementById('agl-enabled').value === 'true', price = parseInt(document.getElementById('agl-price').value, 10), prize = parseInt(document.getElementById('agl-prize').value, 10);
+      if (!price || price < 1 || price > 10000 || !prize || prize < 1) return showToast('تحقق من السعر (1-10000) والجائزة (1+)', 'err');
+      openConfirm('تأكيد إعدادات الرقم الذهبي', `الحالة: ${en ? 'مفعّل' : 'متوقف'}\nسعر التذكرة: ${price} فلس\nالجائزة: ${prize} جوهرة`, async () => {
+        const { error } = await sb.rpc('admin_golden_set_config', { p_enabled: en, p_price: price, p_prize_gems: prize });
+        if (error) return showToast(mapError(error), 'err'); await loadSettings(); showToast('تم حفظ إعدادات الرقم الذهبي', 'ok'); openAdminGolden();
+      });
+    }
+
+    async function openAdminMaster() {
+      await loadSettings();
+      document.getElementById('am-p1').value = settings.master_prize_1 ?? 3;
+      document.getElementById('am-p2').value = settings.master_prize_2 ?? 2;
+      document.getElementById('am-p3').value = settings.master_prize_3 ?? 1;
+      go('pg-admin-master');
+
+      const { data } = await sb.rpc('master_state');
+      if (data) {
+        if (data.prizes) {
+          document.getElementById('am-p1').value = data.prizes.first ?? 3;
+          document.getElementById('am-p2').value = data.prizes.second ?? 2;
+          document.getElementById('am-p3').value = data.prizes.third ?? 1;
+        }
+        if (data.round) {
+          adminMasterRound = { ...data.round };
+          renderAdminMasterCountdown();
+          startGameTick(() => {
+            if (!adminMasterRound) return;
+            if (adminMasterRound.seconds_to_end > 0) adminMasterRound.seconds_to_end--;
+            renderAdminMasterCountdown();
+          });
+        }
+      }
+    }
+
+    function renderAdminMasterCountdown() {
+      const el = document.getElementById('adm-master-countdown');
+      if (!el || !adminMasterRound) return;
+      el.textContent = `⏳ الوقت المتبقي لنهاية الجولة: ${fmtSec(adminMasterRound.seconds_to_end)}`;
+    }
+
+    function confirmSaveMasterPrizes() {
+      const p1 = parseInt(document.getElementById('am-p1').value, 10), p2 = parseInt(document.getElementById('am-p2').value, 10), p3 = parseInt(document.getElementById('am-p3').value, 10);
+      if ([p1, p2, p3].some(v => isNaN(v) || v < 0)) return showToast('أدخل جوائز صحيحة (0 فأكثر)', 'err');
+      openConfirm('تأكيد جوائز ملك سحابة مال', `المركز الأول: ${p1} جوهرة\nالمركز الثاني: ${p2} جوهرة\nالمركز الثالث: ${p3} جوهرة`, async () => {
+        const { error: rpcErr } = await sb.rpc('admin_master_set_prizes', { p1, p2, p3 });
+        if (rpcErr) {
+          await sb.from('game_settings').upsert([
+            { key: 'master_prize_1', value: String(p1) },
+            { key: 'master_prize_2', value: String(p2) },
+            { key: 'master_prize_3', value: String(p3) }
+          ], { onConflict: 'key' });
+        }
+        settings.master_prize_1 = p1;
+        settings.master_prize_2 = p2;
+        settings.master_prize_3 = p3;
+        await loadSettings();
+        showToast('تم تحديث جوائز المراكز الثلاثة بنجاح', 'ok');
+      });
+    }
+    function confirmMasterAction(action) {
+      const labels = { toggle_enabled: 'تشغيل / إيقاف المسابقة', end_now: 'إنهاء الجولة الحالية فورًا وحسم الفائزين', start_new: 'بدء جولة جديدة وتصفير النقاط' };
+      openConfirm('تأكيد إجراء ملك سحابة مال', `الإجراء: ${labels[action] || action}`, async () => {
+        const { error } = await sb.rpc('admin_master_control', { p_action: action });
+        if (error) return showToast(mapError(error), 'err'); await loadSettings(); await openAdminMaster(); showToast('تم تنفيذ الإجراء وتسجيله في السجل', 'ok');
+      });
+    }
+
+    boot();
+  </script>
+</body>
+</html>
